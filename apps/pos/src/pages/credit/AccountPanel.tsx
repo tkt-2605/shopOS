@@ -231,7 +231,9 @@ export function AccountPanel({
     await action.run(async () => {
       const result = await cancelPayment(db, { paymentId: payment.paymentId, reason: 'Cancelled from the credit screen', actorId })
       if (!result.ok) {
-        setError(periodClosedMessage(result.closedThrough))
+        setError(result.code === 'PERIOD_CLOSED'
+          ? periodClosedMessage(result.closedThrough)
+          : `${Money.formatWithSymbol(result.refunded)} of ${payment.docNo} has been handed back to the customer. Cancel that refund first.`)
         return
       }
       await onChanged(`${payment.docNo} cancelled.`)
@@ -462,6 +464,8 @@ function describePayment(result: { code: string } & Record<string, unknown>): st
       return `That bill only has ${Money.formatWithSymbol(result['due'] as never)} left on it. Lower the amount, or clear the oldest first instead.`
     case 'ALLOCATION_EXCEEDS_PAYMENT':
       return 'More is being put against that bill than the payment covers.'
+    case 'MORE_THAN_OWED':
+      return `Only ${Money.formatWithSymbol(result['owed'] as never)} is owed, so no more than that can be written off.`
     default:
       return 'That could not be recorded.'
   }

@@ -140,7 +140,7 @@ export async function totalOutstandingAll(db: SqlDriver): Promise<OutstandingTot
        SELECT b.customer_id AS id, SUM(pa.amount) AS amount
          FROM payment_allocations pa
          JOIN payment_entries pe ON pe.id = pa.payment_id AND pe.docstatus = 1
-         JOIN bills b ON b.id = pa.bill_id
+         JOIN bills b ON b.id = pa.bill_id AND b.docstatus = 1
         WHERE b.customer_id IS NOT NULL
         GROUP BY b.customer_id
      ),

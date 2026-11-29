@@ -157,12 +157,33 @@ describe('a cashier, as seeded', () => {
 })
 
 describe('amending', () => {
-  it('a cancelled bill a manager priced is open to a cashier, who may sell but not set prices', async () => {
-    /* Amending used to send every line back as a typed rate, which once the
-       services checked roles would have asked a cashier for the right to set
-       prices. The rates are the original's, carried, not decided again. */
+  it('editing a bill is for the administrator alone: a manager and a cashier are refused', async () => {
     const manager = await staff('Manager')
     const cashier = await staff('Cashier')
+    const draft = await createBill(fx.db, {
+      registerId: fx.seed.registerId,
+      lines: [{ productId: product, qty: fromUnits(1) }],
+      actorId: manager,
+    })
+    if (!draft.ok) throw new Error(draft.code)
+    await submitBill(fx.db, { billId: draft.billId, payments: [{ method: 'cash', amount: draft.grandTotal }], actorId: manager })
+    await expect(amendBill(fx.db, { billId: draft.billId, actorId: manager })).rejects.toBeInstanceOf(PermissionError)
+    await expect(amendBill(fx.db, { billId: draft.billId, actorId: cashier })).rejects.toBeInstanceOf(PermissionError)
+    const amended = await amendBill(fx.db, { billId: draft.billId, actorId: fx.adminId })
+    expect(amended.ok).toBe(true)
+  })
+
+  it('a cancelled bill a manager priced is open to anyone given the edit, who may sell but not set prices', async () => {
+    /* Amending used to send every line back as a typed rate, which once the
+       services checked roles would have asked for the right to set prices.
+       The rates are the original's, carried, not decided again. A cashier
+       the owner has let edit bills shows it: no price permission needed. */
+    const manager = await staff('Manager')
+    const cashier = await staff('Cashier')
+    await fx.db.execute(
+      `UPDATE role_permissions SET can_amend = 1 WHERE resource = 'bill' AND role_id = ?`,
+      [fx.seed.roleIds['Cashier']!],
+    )
     const draft = await createBill(fx.db, {
       registerId: fx.seed.registerId,
       lines: [{ productId: product, qty: fromUnits(1), rateOverride: rupees(80) as Money }],

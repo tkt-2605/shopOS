@@ -297,7 +297,7 @@ export async function priceBill(
       postingDate,
       placeOfSupply: customer?.stateCode ?? null,
       billDiscount,
-      notes: input.notes ?? null,
+      notes: input.notes?.trim() ? input.notes.trim() : null,
       supply,
       now,
     },

@@ -18,6 +18,7 @@ import { requestRepeat } from '../core/repeat'
 import { useShopChanged } from '../core/useShopChanged'
 import { countAttachments } from '@shopos/core'
 import { BillBody } from './bills/BillBody'
+import { correctionMessage, isCorrectionRefusal } from './billing/submitMessage'
 
 /** A page of bills. Enough to scroll, few enough that the query stays quick. */
 const PAGE = 50
@@ -54,6 +55,8 @@ export default function Bills() {
     && Permissions.can(user.permissions, 'sales_return', 'submit')
   const canUnreturn = Permissions.can(user.permissions, 'sales_return', 'cancel')
   const canSell = Permissions.can(user.permissions, 'bill', 'create')
+  // Editing an issued bill, its date included: the administrator's (`billing/correct.ts`).
+  const canEdit = Permissions.can(user.permissions, 'bill', 'amend')
   const [photos, setPhotos] = useState<Map<string, number>>(new Map())
   const [returning, setReturning] = useState(false)
   const [returns, setReturns] = useState<ReturnListItem[]>([])
@@ -119,31 +122,29 @@ export default function Bills() {
   }
 
   /**
-   * A corrected bill, from a cancelled one.
+   * Editing a bill: a correction opened at the counter with the same items,
+   * prices, discount, customer, notes and date, to change any of them.
    *
-   * `amendBill` has been in the service since v1 with no caller, so a shop that
-   * cancelled a bill to fix one line had to ring the whole thing up again from
-   * the cancelled copy -- and lose the discount, which the old `amendBill`
-   * dropped anyway until Phase 1a.
-   *
-   * Worded as what it is. Under GST there is no such thing as an amended
-   * invoice: the cancelled one keeps its number and stays cancelled, and this
-   * is a new document with today's date and the next number in the series. The
-   * button says "Raise a corrected bill" and the confirmation says the rest,
-   * because a shopkeeper who thinks they are editing a bill is a shopkeeper
-   * about to be surprised by their own return.
+   * Worded as what it is. Under GST an invoice cannot be edited: the bill
+   * stands until the correction is paid, and is then cancelled, keeping its
+   * number, while the correction is issued with a number of its own. A
+   * shopkeeper who thinks they are editing in place is a shopkeeper about to
+   * be surprised by their own return, so the confirmation says so.
    */
   async function amend(bill: BillDetail) {
+    const live = bill.docstatus === 1
     if (!(await ask(
-      `Raise a corrected bill from ${bill.docNo}? `
-      + `${bill.docNo} stays cancelled and keeps its number — under GST a bill cannot be edited. `
-      + 'A new draft opens at the counter with the same items, prices and discount, '
-      + 'and takes its own number when it is paid.',
+      live
+        ? `Edit ${bill.docNo}? It opens at the counter with the same items, prices, customer and date, to change anything. `
+          + `${bill.docNo} stays as it is until you take payment for the corrected bill; then it is cancelled `
+          + 'and the corrected one, with a new number, takes its place. Money already paid on it is set against the new one.'
+        : `Raise a corrected bill from ${bill.docNo}? A new draft opens at the counter with the same items, `
+          + 'prices, discount and date, and takes its own number when it is paid.',
     ))) return
 
     const result = await amendBill(db, { billId: bill.id, registerId, actorId: user.id })
     if (!result.ok) {
-      setError(`That bill could not be corrected: ${result.code}.`)
+      setError(isCorrectionRefusal(result) ? correctionMessage(result) : `That bill could not be corrected: ${result.code}.`)
       return
     }
 
@@ -377,7 +378,10 @@ export default function Bills() {
               {canSell && open.docstatus === 1 && (
                 <button className="btn" onClick={() => sellAgain(open)}>Sell these again</button>
               )}
-              {canSell && open.docstatus === 2 && (
+              {canEdit && open.docstatus === 1 && (
+                <button className="btn" onClick={() => void amend(open)}>Edit bill</button>
+              )}
+              {canEdit && open.docstatus === 2 && (
                 <button className="btn" onClick={() => void amend(open)}>Raise a corrected bill</button>
               )}
               {open.docstatus === 1 && anythingLeft(open) && (

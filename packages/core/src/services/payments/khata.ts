@@ -8,11 +8,12 @@ import { SUBMITTED } from '../../integrity/docstatus.js'
 import { writeAudit } from '../../integrity/audit.js'
 import { nextDocNo, seriesPrefix } from '../numbering.js'
 import { closedFor, type PeriodClosed } from '../books.js'
-import { OPENING_ADVANCE_REF } from '../../domain/credit.js'
+import { OPENING_ADVANCE_REF, WRITTEN_OFF } from '../../domain/credit.js'
 import { type ReceiptMethod, type RecordPaymentResult, recordPayment } from './receipts.js'
 import { requirePermission } from '../../integrity/permissions.js'
 import { postVoucherGl } from '../ledger.js'
 import { requireMayTakeMoney } from '../extraCounters.js'
+import { loadOpenBills } from './outstanding.js'
 
 /*
  * The rest of the khata: the receipts a customer has made, what the shop
@@ -111,12 +112,19 @@ export async function writeOff(
     actorId: string
     now?: Date
   },
-): Promise<RecordPaymentResult> {
+): Promise<RecordPaymentResult | { ok: false; code: 'MORE_THAN_OWED'; owed: Money }> {
+  /* No more than is owed -- on that bill, or on the account. A write-off
+     beyond it left the excess unspent on the receipt, where it read as money
+     the shop holds for the customer, and could be refunded in cash. */
+  const open = (await loadOpenBills(db, input.customerId))
+    .filter((b) => (input.billId ? b.id === input.billId : true))
+  const owed = open.reduce((t, b) => t + Math.max(0, b.creditTotal - b.allocated), 0) as Money
+  if (input.amount > owed) return { ok: false, code: 'MORE_THAN_OWED', owed }
   return recordPayment(db, {
     customerId: input.customerId,
     amount: input.amount,
     method: 'adjustment',
-    reference: 'Written off',
+    reference: WRITTEN_OFF,
     notes: input.reason,
     ...(input.billId ? { allocations: [{ billId: input.billId, amount: input.amount }] } : {}),
     ...(input.registerPrefix ? { registerPrefix: input.registerPrefix } : {}),

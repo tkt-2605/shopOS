@@ -12,6 +12,7 @@ import { isGstin, resolveCustomerState, stateFromGstin } from '../domain/gstin.j
 import { isStateCode } from '../domain/states.js'
 import type { CreditEnforcement } from '../domain/credit.js'
 import { requirePermission } from '../integrity/permissions.js'
+import { advanceCredit } from './payments/advance.js'
 
 /**
  * Who the shop's customers are.
@@ -125,6 +126,8 @@ export type ArchiveCustomerResult =
    * deciding to. Settle it, or write it off on purpose, and then archive them.
    */
   | { ok: false; code: 'OWES_MONEY'; outstanding: Money }
+  /** The shop holds money of theirs; it is handed back or spent first. */
+  | { ok: false; code: 'HOLDS_ADVANCE'; advance: Money }
 
 /**
  * A customer who has stopped coming.
@@ -162,11 +165,19 @@ export async function archiveCustomer(
       eq(schema.paymentEntries.id, schema.paymentAllocations.paymentId),
       eq(schema.paymentEntries.docstatus, SUBMITTED),
     ))
-    .innerJoin(schema.bills, eq(schema.bills.id, schema.paymentAllocations.billId))
+    .innerJoin(schema.bills, and(
+      eq(schema.bills.id, schema.paymentAllocations.billId),
+      eq(schema.bills.docstatus, SUBMITTED),
+    ))
     .where(eq(schema.bills.customerId, customerId))
 
   const outstanding = paise(Math.max(0, (billed?.total ?? 0) - (paid?.total ?? 0)))
   if (outstanding > 0) return { ok: false, code: 'OWES_MONEY', outstanding }
+
+  /* Nor while the shop holds money of theirs: archived, it was on no list and
+     in no total, and money the shop owes somebody would be forgotten. */
+  const held = await advanceCredit(db, customerId)
+  if (held.amount > 0) return { ok: false, code: 'HOLDS_ADVANCE', advance: held.amount }
 
   const now = ctx.now?.() ?? new Date().toISOString()
   await db.transaction(async (tx) => {

@@ -198,6 +198,9 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
   [86, '086_a_document_corrected.sql', 'additive'],
   // Indexes for every foreign key, five redundant ones dropped, and a guard on gl_entries.voucher_type that skips rows applied by sync. No column, no row.
   [87, '087_every_reference_has_an_index.sql', 'additive'],
+  /* Rows only: a tick taken off role_permissions, which every till runs for
+     itself. A till below it reads the tick as nothing, as it always did. */
+  [88, '088_editing_a_bill_is_the_admins.sql', 'additive'],
 ]
 
 /**

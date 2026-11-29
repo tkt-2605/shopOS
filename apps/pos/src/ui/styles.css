@@ -332,6 +332,16 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .scan-bar input { flex: 1; padding: 5px 2px; font-size: 15px; background: transparent; border: 0; color: var(--ink); outline: none; }
 
+/* Over a cart that corrects an issued bill (`billing/CorrectionBar.tsx`). */
+.correction-bar {
+  display: grid; gap: 8px; padding: 9px 11px; flex-shrink: 0; font-size: 13px;
+  background: var(--warn-soft); border: 1px solid var(--rule-strong); color: var(--ink);
+}
+.correction-fields { display: flex; gap: 12px; flex-wrap: wrap; }
+.correction-fields label { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.correction-fields input { padding: 4px 6px; border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); }
+.correction-fields label:last-child input { flex: 1; min-width: 160px; }
+
 /* Search is a transient overlay, not a permanent half of the screen — the cart is
    what the cashier watches, so it keeps the space. */
 .scan-wrap { position: relative; flex-shrink: 0; }

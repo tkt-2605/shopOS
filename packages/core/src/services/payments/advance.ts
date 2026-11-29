@@ -65,8 +65,13 @@ export async function advanceCredit(db: SqlDriver, customerId: string): Promise<
   /* raw: a correlated subquery, as in `loadOpenBills`. What is left in a
      receipt is what nothing points at, and a join to the allocations would
      repeat the receipt once per bill it has been spread across. */
+  /* An allocation to a cancelled bill is no longer spent: the bill owes
+     nothing, so what was paid on it is the customer's again. That is how a
+     corrected bill takes over what was paid on the one it replaced
+     (`billing/correct.ts`). */
   const left = sql<Money>`${schema.paymentEntries.amount} - COALESCE((
     SELECT SUM(pa.amount) FROM payment_allocations pa
+      JOIN bills b ON b.id = pa.bill_id AND b.docstatus <> 2
      WHERE pa.payment_id = payment_entries.id), 0)`
 
   const receipts = await q(db)
@@ -147,9 +152,14 @@ export async function applyAdvance(
   return db.transaction((tx) => applyAdvanceIn(tx, input))
 }
 
-async function applyAdvanceIn(
+/**
+ * `applyAdvance` inside a transaction the caller holds. `limit` caps what is
+ * spent: a corrected bill takes back what was paid on the bill it replaced,
+ * and no more of the customer's advance than that (`billing/correct.ts`).
+ */
+export async function applyAdvanceIn(
   db: SqlDriver,
-  input: { customerId: string; actorId: string; billId?: string },
+  input: { customerId: string; actorId: string; billId?: string; limit?: Money },
 ): Promise<ApplyAdvanceResult> {
   const credit = await advanceCredit(db, input.customerId)
   if (credit.amount <= 0) return { ok: false, code: 'NO_CREDIT' }
@@ -168,7 +178,7 @@ async function applyAdvanceIn(
   const owed = open.map((b) => ({ id: b.id, due: sub(b.creditTotal, b.allocated) as number }))
 
   const written: { paymentId: string; billId: string; amount: number }[] = []
-  let spendable = credit.amount as number
+  let spendable = Math.min(credit.amount, input.limit ?? credit.amount)
 
   for (const bill of owed) {
     for (const receipt of purse) {

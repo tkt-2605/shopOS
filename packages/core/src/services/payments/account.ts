@@ -190,19 +190,29 @@ export async function customerAccount(
   }
 
   for (const r of returns) {
-    const onAccount = r.creditNoteId !== null
+    /* What came off the account is the credit note, not the whole return. A
+       return taken back in cash on a bill still owing on credit is split:
+       what the bill owed comes off the account first and only the rest is
+       handed back (credit-first, `returns/refund.ts`). Crediting the whole
+       return put the cash part on the account as well, and the statement told
+       the customer the shop owed them what they had already been given. */
+    const note = r.creditNoteId !== null ? payments.find((p) => p.id === r.creditNoteId) : undefined
+    const offAccount = note?.amount ?? ZERO
+    const handedBack = offAccount < r.refundTotal
     rows.push({
       kind: 'return',
       id: r.id,
       docNo: r.docNo,
       postingDate: r.postingDate,
-      description: onAccount
-        ? 'Goods returned — put on your account'
+      description: offAccount > 0
+        ? handedBack && r.refundMethod !== 'credit'
+          ? `Goods returned — part off your account, the rest refunded in ${titleOf(r.refundMethod).toLowerCase()}`
+          : 'Goods returned — put on your account'
         : `Goods returned — refunded in ${titleOf(r.refundMethod).toLowerCase()}`,
       debit: ZERO,
       // Money handed back leaves the account where it was: the goods went back
       // and so did the cash.
-      credit: onAccount ? r.refundTotal : ZERO,
+      credit: offAccount,
     })
   }
 

@@ -289,7 +289,17 @@ export async function checkAvailability(
 ): Promise<StockShortfall[]> {
   const shortfalls: StockShortfall[] = []
 
+  /* Summed per item first. One item on two lines of a bill -- two of a pen,
+     then two more -- was checked line by line against the same shelf, and each
+     line of two passed against three, so a shop that refuses to sell what it
+     does not have sold four. */
+  const byItem = new Map<string, StockRequirement>()
   for (const req of requirements) {
+    const seen = byItem.get(req.productId)
+    byItem.set(req.productId, seen ? { ...seen, required: (seen.required + req.required) as Qty } : req)
+  }
+
+  for (const req of byItem.values()) {
     const [tracked] = await q(db)
       .select({ isStockTracked: schema.products.isStockTracked })
       .from(schema.products)

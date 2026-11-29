@@ -11,6 +11,8 @@ export interface CompletedBill {
   points: number
   /** The change to hand back, when the cashier typed what was handed over. */
   change?: number
+  /** The bill this one corrected, now cancelled, and what was already paid on it that this one took. */
+  corrected?: { docNo: string; applied: number }
 }
 
 /** The bill is saved; this is where it is printed again or seen on A4. */
@@ -48,6 +50,12 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
       <div style={{ fontSize: 26, fontWeight: 700 }}><Rupees value={done.total} /></div>
       {done.change !== undefined && done.change > 0 && (
         <div className="done-change">Give back <Rupees value={done.change} /></div>
+      )}
+      {done.corrected && (
+        <Alert kind="ok">
+          Replaces {done.corrected.docNo}, which is now cancelled.
+          {done.corrected.applied > 0 && <> <Rupees value={done.corrected.applied} /> already paid on it is set against this bill.</>}
+        </Alert>
       )}
       {done.points > 0 && <Alert kind="ok">{done.points} loyalty points earned</Alert>}
       {printMsg && <Alert kind="warn">{printMsg} The bill is saved — you can print it again.</Alert>}

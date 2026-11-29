@@ -8,7 +8,7 @@ import { businessDate } from '../dates.js'
 import { DRAFT, SUBMITTED, CANCELLED, assertCanApply, parseDocStatus } from '../integrity/docstatus.js'
 import { writeAudit } from '../integrity/audit.js'
 import { nextDocNo, seriesPrefix } from './numbering.js'
-import { createStockEntry, submitStockEntry, cancelStockEntry } from './stockEntry.js'
+import { createStockEntry, submitStockEntry, cancelPostedEntry } from './stockEntry.js'
 import { closedFor, type PeriodClosed } from './books.js'
 import { requirePermission } from '../integrity/permissions.js'
 
@@ -524,7 +524,7 @@ async function cancelCountIn(
     if (closed) return closed
   }
   if (from === SUBMITTED && head.entryId) {
-    const reversed = await cancelStockEntry(db, { entryId: head.entryId, actorId: input.actorId, now })
+    const reversed = await cancelPostedEntry(db, { entryId: head.entryId, actorId: input.actorId, now })
     if (!reversed.ok) return reversed
   }
 

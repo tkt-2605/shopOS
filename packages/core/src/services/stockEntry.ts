@@ -400,7 +400,35 @@ export async function submitStockEntry(
   return { ok: true, entryId: input.entryId, docNo }
 }
 
+/** An entry another screen made and still answers for: an order's delivery, or a count's adjustment. */
+export async function lockedBy(db: SqlDriver, entryId: string): Promise<'FROM_AN_ORDER' | 'FROM_A_COUNT' | null> {
+  const [received] = await q(db).select({ id: schema.documentFulfilments.id }).from(schema.documentFulfilments)
+    .where(and(eq(schema.documentFulfilments.targetKind, 'stock_entry'), eq(schema.documentFulfilments.targetId, entryId)))
+    .limit(1)
+  if (received) return 'FROM_AN_ORDER'
+  const [counted] = await q(db).select({ id: schema.stockCounts.id }).from(schema.stockCounts)
+    .where(eq(schema.stockCounts.entryId, entryId)).limit(1)
+  return counted ? 'FROM_A_COUNT' : null
+}
+
+/**
+ * Cancels a stock entry nobody else answers for. An order's delivery is undone
+ * through the order, and a count's adjustment by cancelling the count: done
+ * here directly, a delivery's goods left the shelf while the order stayed
+ * received in full -- neither receivable again nor cancellable -- and a count
+ * kept its sheet submitted with its adjustment gone.
+ */
 export async function cancelStockEntry(
+  db: SqlDriver,
+  input: { entryId: string; reason?: string; actorId: string; now?: Date },
+): Promise<{ ok: true; entryId: string } | PeriodClosed | { ok: false; code: 'FROM_AN_ORDER' | 'FROM_A_COUNT' }> {
+  const locked = await lockedBy(db, input.entryId)
+  if (locked) return { ok: false, code: locked }
+  return cancelPostedEntry(db, input)
+}
+
+/** The cancelling itself, for the count and the correction that own the entry. */
+export async function cancelPostedEntry(
   db: SqlDriver,
   input: { entryId: string; reason?: string; actorId: string; now?: Date },
 ): Promise<{ ok: true; entryId: string } | PeriodClosed> {

@@ -162,10 +162,10 @@ describe('what the whole shop is owed', () => {
        `searchCustomers` filters to `outstanding > 0` before the page adds up,
        so this preserves the meaning the screen already had.
 
-       Built by hand because the app's own paths cannot currently reach it —
-       `cancelBill` refuses a bill with a payment allocated against it, which is
-       the one route to a negative balance. This pins the intended answer for
-       the day some other route appears, rather than guarding a live bug. */
+       Built by hand, a bill cancelled under a payment. Since bills could be
+       edited (`billing/correct.ts`) what was paid on a cancelled bill is the
+       customer's again: they owe nothing and the shop holds 200 of theirs,
+       rather than owing minus 200. */
     const owes = await customerWhoBuysOnKhata()
     const paidAhead = await customerWhoBuysOnKhata()
     await creditSale(owes, 5)
@@ -181,7 +181,9 @@ describe('what the whole shop is owed', () => {
     )
 
     const solo = await searchCustomers(fx.db, '', 500)
-    expect(solo.find((c) => c.id === paidAhead)!.outstanding).toBe(-rupees(200))
+    const ahead = solo.find((c) => c.id === paidAhead)!
+    expect(ahead.outstanding).toBe(ZERO)
+    expect(ahead.advance).toBe(rupees(200))
 
     expect(await totalOutstandingAll(fx.db)).toMatchObject({ total: rupees(500), customers: 1 })
   })

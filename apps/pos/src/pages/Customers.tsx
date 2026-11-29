@@ -119,11 +119,12 @@ export default function Customers() {
     if (!result.ok) {
       /* Hiding somebody who still owes money hides the debt, and a balance
          nobody can find is one the shop has written off without deciding to. */
-      setProblem(
-        `${c.name} still owes ${Money.formatWithSymbol(result.outstanding)}. `
-        + 'Settle the khata first, or write it off on purpose — archiving them '
-        + 'now would hide the money owed along with them.',
-      )
+      setProblem(result.code === 'OWES_MONEY'
+        ? `${c.name} still owes ${Money.formatWithSymbol(result.outstanding)}. `
+          + 'Settle the khata first, or write it off on purpose — archiving them '
+          + 'now would hide the money owed along with them.'
+        : `The shop is holding ${Money.formatWithSymbol(result.advance)} of ${c.name}’s money. `
+          + 'Hand it back or set it against a bill under Credit first.')
       return
     }
     await refresh()

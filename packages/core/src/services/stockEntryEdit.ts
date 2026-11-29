@@ -1,4 +1,4 @@
-import { eq, and, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { SqlDriver } from '../db/driver.js'
 import { q, schema } from '../db/q.js'
 import type { Money } from '../money.js'
@@ -10,7 +10,7 @@ import type { PeriodClosed } from './books.js'
 import { currentStock } from './stock.js'
 import { findBatch } from './batches.js'
 import {
-  createStockEntry, submitStockEntry, cancelStockEntry,
+  createStockEntry, submitStockEntry, cancelPostedEntry, lockedBy,
   type CreateStockEntryInput, type CreateStockEntryResult, type SubmitStockEntryResult, type StockEntryType,
 } from './stockEntry.js'
 
@@ -98,17 +98,6 @@ export async function loadEntryToEdit(db: SqlDriver, entryId: string): Promise<E
   }
 }
 
-/** An entry another screen made and still answers for: an order's delivery, or a count's adjustment. */
-async function lockedBy(db: SqlDriver, entryId: string): Promise<EntryToEdit['locked']> {
-  const [received] = await q(db).select({ id: schema.documentFulfilments.id }).from(schema.documentFulfilments)
-    .where(and(eq(schema.documentFulfilments.targetKind, 'stock_entry'), eq(schema.documentFulfilments.targetId, entryId)))
-    .limit(1)
-  if (received) return 'FROM_AN_ORDER'
-  const [counted] = await q(db).select({ id: schema.stockCounts.id }).from(schema.stockCounts)
-    .where(eq(schema.stockCounts.entryId, entryId)).limit(1)
-  return counted ? 'FROM_A_COUNT' : null
-}
-
 /** A refusal from inside a transaction, thrown so everything before it rolls back. */
 class Refused<R> {
   constructor(readonly result: R) {}
@@ -192,7 +181,7 @@ export async function amendStockEntry(db: SqlDriver, input: AmendEntryInput): Pr
     const batches = old.lines.filter((l) => l.batchNo !== null).map((l) => ({ productId: l.productId, batchNo: l.batchNo! }))
     const before = await shelf(tx, products, batches)
 
-    const cancelled = await cancelStockEntry(tx, { entryId, reason: 'Corrected', actorId: input.actorId, ...(input.now ? { now: input.now } : {}) })
+    const cancelled = await cancelPostedEntry(tx, { entryId, reason: 'Corrected', actorId: input.actorId, ...(input.now ? { now: input.now } : {}) })
     if (!cancelled.ok) return refuse(cancelled)
     const made = await createStockEntry(tx, { ...entry, amendedFrom: entryId })
     if (!made.ok) return refuse(made)

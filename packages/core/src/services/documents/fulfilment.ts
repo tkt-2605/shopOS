@@ -4,6 +4,7 @@ import { q, schema } from '../../db/q.js'
 import { newId } from '../../ids.js'
 import type { Qty } from '../../quantity.js'
 import { writeAudit } from '../../integrity/audit.js'
+import { SUBMITTED } from '../../integrity/docstatus.js'
 
 /*
  * How much of an order has been delivered, moved by the bills taken against
@@ -32,6 +33,16 @@ export async function applyBillFulfilment(
   tx: SqlDriver,
   input: { billId: string; documentId: string; actorId: string; now: Date },
 ): Promise<void> {
+  /* Only an order that stands takes deliveries. A bill raised again from a
+     cancelled one carries its order along; if the order has been cancelled
+     since, marking it delivered would leave a cancelled order claiming goods,
+     and its replacement still showing them owed. */
+  const [order] = await q(tx)
+    .select({ docstatus: schema.documents.docstatus })
+    .from(schema.documents)
+    .where(eq(schema.documents.id, input.documentId))
+  if (!order || order.docstatus !== SUBMITTED) return
+
   /* Summed per item: one order line can be billed across two lines of the same
      cart, and two cart lines competing for the same remainder would each see it
      as whole. */

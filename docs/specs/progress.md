@@ -1677,6 +1677,33 @@ counted *in* still cannot change: 500 pieces would become 500 boxes.
   tables, and no `created_at` on line tables; either needs a table rebuild,
   which is breaking, for nothing a shop would see.
 
+## Editing an issued bill (29 November)
+
+- **Edit bill** on an issued bill (Bills) opens a correction at the counter:
+  the same lines, rates, discount, customer, notes and date, any of which can
+  be changed, and paid by whatever method. The original is not touched until
+  the correction is paid; then `submitBill` cancels it and issues the
+  correction in one transaction (`billing/correct.ts`), and a refusal after the
+  cancelling throws so both are undone. Abandoning the correction leaves the
+  original as it was.
+- **The date** is the original's by default and the administrator may pick
+  any day up to today; the books bind it (closed periods refused on every save
+  and at payment). Its number is from the fiscal year of that date.
+- **Money already paid** on the original: an allocation to a cancelled bill is
+  no longer spent (`advanceCredit`, the customer list, the shop-wide total,
+  removing a customer, `advanceSpentTwice`), so it is freed by the cancelling
+  and set against the correction, up to what was paid on the original. More
+  than the correction owes stays as the customer's advance; a correction made
+  out to another customer takes none of it. Allocation rows are union lines in
+  sync and are never moved or deleted.
+- **Refused:** a bill with a return against it, one already corrected or with
+  a correction open, and one in a closed period.
+- **Admin only** (decided 29 Nov): `bill: amend` is now enforced, by
+  `amendBill`, on saving a correction and at its payment. 088 takes the tick
+  off every role but the seeded Admin; Manager's template no longer has it.
+- Still open: two tills correcting the same bill while apart each issue a
+  correction; `corrected_twice` reports it.
+
 ## Not committed
 
 `docs/specs.zip` — a redundant archive of `docs/specs/`. Left untracked

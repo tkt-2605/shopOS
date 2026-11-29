@@ -27,6 +27,8 @@ interface BillRow {
   notes: string | null
   /** The state the lines were taxed against. See `recipientSnapshot`. */
   placeOfSupply: string | null
+  /** The bill this one corrects (`correct.ts`). */
+  amendedFrom: string | null
 }
 
 export async function loadBill(db: SqlDriver, billId: string): Promise<BillRow> {
@@ -44,6 +46,7 @@ export async function loadBill(db: SqlDriver, billId: string): Promise<BillRow> 
       discount: schema.bills.discount,
       notes: schema.bills.notes,
       placeOfSupply: schema.bills.placeOfSupply,
+      amendedFrom: schema.bills.amendedFrom,
     })
     .from(schema.bills)
     .where(eq(schema.bills.id, billId))

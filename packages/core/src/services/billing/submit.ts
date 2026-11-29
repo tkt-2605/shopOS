@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm'
 import type { SqlDriver } from '../../db/driver.js'
 import { q, schema } from '../../db/q.js'
 import { type Money, ZERO, add, sub } from '../../money.js'
-import { businessDate } from '../../dates.js'
 import { calculateEarned, planRedemption } from '../../domain/loyalty.js'
 import { DRAFT, SUBMITTED, assertCanApply, parseDocStatus } from '../../integrity/docstatus.js'
 import { writeAudit } from '../../integrity/audit.js'
@@ -15,6 +14,7 @@ import { assertCounterIsMine, refusedAsInvoice, refusedBelowCost, refusedOnCredi
 import { postTenders } from './tender.js'
 import { takeOffShelf } from './stock.js'
 import { postVoucherGl } from '../ledger.js'
+import { CorrectionUndone, coveredFromOriginal, issueDate, replaceOriginal, settleFromOriginal, type Replaced } from './correct.js'
 
 /**
  * Issues a bill: numbers it, takes the goods off the shelf and the money into
@@ -39,9 +39,28 @@ import { postVoucherGl } from '../ledger.js'
  */
 export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise<SubmitBillResult> {
   const now = input.now ?? new Date()
-  const postingDate = businessDate(now)
+  try {
+    return await db.transaction(async (tx): Promise<SubmitBillResult> => {
+      const replaced: { value: Replaced | null } = { value: null }
+      const result = await submitIn(tx, input, now, replaced)
+      /* A correction refused after its original was cancelled: thrown, so the
+         cancelling is undone with it and the original stands as it was. */
+      if (!result.ok && replaced.value?.source) throw new CorrectionUndone(result)
+      return result
+    })
+  } catch (err) {
+    if (err instanceof CorrectionUndone) return err.result
+    throw err
+  }
+}
 
-  return db.transaction(async (tx): Promise<SubmitBillResult> => {
+async function submitIn(
+  tx: SqlDriver,
+  input: SubmitBillInput,
+  now: Date,
+  replaced: { value: Replaced | null },
+): Promise<SubmitBillResult> {
+  {
     if (input.idempotencyKey) {
       const [existing] = await q(tx)
         .select({
@@ -64,6 +83,18 @@ export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise
     const bill = await loadBill(tx, input.billId)
     assertCanApply('bill', parseDocStatus(bill.docstatus), 'submit')
     await recheckDocStatus(tx, 'bills', input.billId, 'bill', 'submit')
+
+    /* A correction keeps the date it was given and replaces its original
+       first, so everything below is asked of the shop as it will be: the
+       original's goods back on the shelf, its credit off the account. */
+    const { postingDate, numberedOn } = issueDate(bill, now)
+    if (bill.amendedFrom) {
+      const outcome = await replaceOriginal(tx, {
+        id: bill.id, amendedFrom: bill.amendedFrom, postingDate, registerId: bill.registerId,
+      }, input.actorId, now)
+      if ('ok' in outcome) return outcome
+      replaced.value = outcome
+    }
 
     /* Asked here and not in `createBill`, so a cart can always be built. See
        `refusedAsInvoice` for why. */
@@ -115,7 +146,10 @@ export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise
     if (creditTotal > 0 && !bill.customerId) return { ok: false, code: 'CREDIT_WITHOUT_CUSTOMER' }
 
     if (creditTotal > 0 && bill.customerId) {
-      const overLimit = await refusedOnCredit(tx, bill.customerId, creditTotal)
+      /* A correction is measured on what the customer will owe once what they
+         paid on the original is set against it, not on the whole bill. */
+      const covered = await coveredFromOriginal(tx, replaced.value, bill.customerId, creditTotal)
+      const overLimit = await refusedOnCredit(tx, bill.customerId, sub(creditTotal, covered))
       if (overLimit) return overLimit
     }
 
@@ -152,7 +186,7 @@ export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise
     // As the number is taken: a counter another till has taken since this one
     // loaded it is not one to mint on. See `assertCounterIsMine`.
     await assertCounterIsMine(tx, bill.registerId)
-    const docNo = await nextDocNo(tx, 'bill', register?.prefix ?? 'XX', now)
+    const docNo = await nextDocNo(tx, 'bill', register?.prefix ?? 'XX', numberedOn)
 
     await takeOffShelf(tx, {
       billId: input.billId,
@@ -208,6 +242,14 @@ export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise
     // The books, in the same transaction: a bill whose entries would not balance is not issued.
     await postVoucherGl(tx, 'bill', input.billId)
 
+    const corrected = replaced.value?.source
+      ? {
+          docNo: replaced.value.source.docNo,
+          applied: await settleFromOriginal(tx, replaced.value,
+            { id: input.billId, customerId: bill.customerId, creditTotal }, input.actorId),
+        }
+      : null
+
     await writeAudit(tx, { actorId: input.actorId }, {
       entity: 'bills', entityId: input.billId, action: 'submit',
       docstatusFrom: DRAFT, docstatusTo: SUBMITTED,
@@ -224,6 +266,7 @@ export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise
       pointsRedeemed,
       idempotent: false,
       shortfalls,
+      ...(corrected ? { corrected } : {}),
     }
-  })
+  }
 }

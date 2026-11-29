@@ -14,6 +14,9 @@ import { type Money, ZERO, add, sub, paise } from '../money.js'
  */
 export const OPENING_ADVANCE_REF = 'opening-balance'
 
+/** The reference `writeOff` puts on the receipt it makes: a debt forgiven, not money taken. */
+export const WRITTEN_OFF = 'Written off'
+
 /**
  * Outstanding is derived from documents, never held in a mutable column. The
  * previous system kept both a `customers.balance` field and a `balance_after`

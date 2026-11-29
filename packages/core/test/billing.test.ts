@@ -394,12 +394,22 @@ describe('cancellation', () => {
 })
 
 describe('amendment', () => {
-  it('refuses to amend a live bill — cancel it first', async () => {
+  it('opens a correction of a live bill and leaves the bill standing until it is paid', async () => {
     const p = await makeProduct(fx.db, { baseRate: rupees(100) })
     await stockUp(fx.db, p, 10)
     const draft = await billFor(p, 1)
     if (!draft.ok) return
     await submitBill(fx.db, { billId: draft.billId, payments: [{ method: 'cash', amount: draft.grandTotal }], actorId: fx.adminId })
+    const amended = await amendBill(fx.db, { billId: draft.billId, actorId: fx.adminId })
+    expect(amended.ok).toBe(true)
+    const [still] = await fx.db.query<{ docstatus: number }>('SELECT docstatus FROM bills WHERE id = ?', [draft.billId])
+    expect(still!.docstatus).toBe(1)
+  })
+
+  it('refuses to amend a draft', async () => {
+    const p = await makeProduct(fx.db, { baseRate: rupees(100) })
+    const draft = await billFor(p, 1)
+    if (!draft.ok) return
     await expect(amendBill(fx.db, { billId: draft.billId, actorId: fx.adminId })).rejects.toThrow(/cancel it first/)
   })
 

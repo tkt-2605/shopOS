@@ -1,4 +1,4 @@
-import { Money, Quantity, type SubmitBillResult } from '@shopos/core'
+import { Money, Quantity, periodClosedMessage, type AmendBillRefusal, type SubmitBillResult } from '@shopos/core'
 import { belowCostLines, belowCostMessage } from '../../ui/belowCost'
 
 /** What the cashier is told when a bill cannot be taken, and what to do about it. */
@@ -44,8 +44,44 @@ export function submitMessage(result: Extract<SubmitBillResult, { ok: false }>):
       return result.mayAllow
         ? `Not taken: ${belowCostLines(result.lines)}. Take the discount off, or go ahead when asked.`
         : belowCostMessage(result)
+    case 'PERIOD_CLOSED':
+    case 'DATE_IN_FUTURE':
+    case 'HAS_RETURNS':
+    case 'HAS_WRITE_OFF':
+    case 'ALREADY_CORRECTED':
+    case 'BEING_CORRECTED':
+      return correctionMessage(result)
     default:
       return 'The bill could not be completed.'
+  }
+}
+
+const CORRECTION_CODES: ReadonlySet<string> = new Set([
+  'PERIOD_CLOSED', 'DATE_IN_FUTURE', 'HAS_RETURNS', 'HAS_WRITE_OFF', 'ALREADY_CORRECTED', 'BEING_CORRECTED',
+])
+
+/** Whether a refusal is one of the reasons a bill cannot be edited. */
+export function isCorrectionRefusal(result: { ok: false; code: string }): result is AmendBillRefusal {
+  return CORRECTION_CODES.has(result.code)
+}
+
+/** Why a bill cannot be edited, or its correction issued. */
+export function correctionMessage(result: AmendBillRefusal): string {
+  switch (result.code) {
+    case 'PERIOD_CLOSED':
+      return periodClosedMessage(result.closedThrough)
+    case 'DATE_IN_FUTURE':
+      return 'A corrected bill cannot be dated after today. Choose today or an earlier date.'
+    case 'HAS_RETURNS':
+      return 'Goods were taken back against this bill, so it cannot be edited. Cancel the return first, '
+        + 'or take the rest back as a return.'
+    case 'HAS_WRITE_OFF':
+      return 'Part of this bill was written off, so it cannot be edited. Cancel the write-off on the customer’s '
+        + 'account under Credit first, then edit the bill.'
+    case 'ALREADY_CORRECTED':
+      return `This bill has already been corrected, by ${result.docNo}. Edit that one instead.`
+    case 'BEING_CORRECTED':
+      return 'A correction of this bill is already open at a counter. Finish it there, or close that tab.'
   }
 }
 
@@ -59,6 +95,10 @@ export function unsavedMessage(reason: string): string {
       return 'A loose item on the bill has no amount. Type what the customer pays for it in its rate box.'
     case 'PICK_A_VERSION':
       return 'An item on the bill has variants now. Take its line off and scan it again to pick the variant.'
+    case 'DATE_IN_FUTURE':
+      return 'A corrected bill cannot be dated after today. Change its date to today or earlier.'
+    case 'PERIOD_CLOSED':
+      return 'The date on this corrected bill is inside a period whose books are closed. Change its date.'
     default:
       return 'The bill on screen could not be saved, so it cannot be taken yet. Check the lines and try again.'
   }

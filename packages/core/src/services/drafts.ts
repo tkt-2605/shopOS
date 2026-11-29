@@ -82,6 +82,11 @@ export interface DraftDetail {
    * by a bill that was paid for.
    */
   fromOrder: { id: string; docNo: string } | null
+  /** The bill this draft corrects, if it is a correction (`amendBill`). */
+  amends: { billId: string; docNo: string } | null
+  /** The date a correction will be issued on; any other draft takes the day it is paid. */
+  postingDate: string
+  notes: string | null
   lines: DraftLine[]
 }
 
@@ -95,11 +100,18 @@ export async function loadDraft(db: SqlDriver, billId: string): Promise<DraftDet
       discount: schema.bills.discount,
       convertedFrom: schema.bills.convertedFrom,
       orderNo: schema.documents.docNo,
+      amendedFrom: schema.bills.amendedFrom,
+      postingDate: schema.bills.postingDate,
+      notes: schema.bills.notes,
     })
     .from(schema.bills)
     .leftJoin(schema.documents, eq(schema.documents.id, schema.bills.convertedFrom))
     .where(eq(schema.bills.id, billId))
   if (!bill || bill.docstatus !== DRAFT) return null
+
+  const [original] = bill.amendedFrom
+    ? await q(db).select({ docNo: schema.bills.docNo }).from(schema.bills).where(eq(schema.bills.id, bill.amendedFrom))
+    : []
 
   const lines = await q(db)
     .select({
@@ -124,6 +136,9 @@ export async function loadDraft(db: SqlDriver, billId: string): Promise<DraftDet
     customerName: bill.customerName,
     billDiscount: bill.discount,
     fromOrder: bill.convertedFrom ? { id: bill.convertedFrom, docNo: bill.orderNo ?? '' } : null,
+    amends: bill.amendedFrom ? { billId: bill.amendedFrom, docNo: original?.docNo ?? '' } : null,
+    postingDate: bill.postingDate,
+    notes: bill.notes,
     /* `price_source` is text in the database and this build knows a fixed set
        of words for it. A row written by a later build could hold another, and
        it is passed on rather than refused: the draft is the cashier's own cart,

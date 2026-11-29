@@ -108,6 +108,7 @@ export function useBillTabs(db: SqlDriver, registerId: string, actorId: string):
       lines: snap.lines,
       billDiscount: Money.paise(snap.billDiscount),
       convertedFrom: snap.convertedFrom,
+      ...(snap.postingDate ? { postingDate: snap.postingDate, notes: snap.notes ?? '' } : {}),
       actorId,
     }
 

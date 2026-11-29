@@ -74,6 +74,12 @@ export interface CreateBillInput {
    * See `rateNotTheRule` in `price.ts`.
    */
   carriesRates?: boolean
+  /**
+   * The bill this draft corrects (`amendBill`). Written when the draft is
+   * made and never by a save. A correction keeps the date it is given
+   * (`postingDate`), where any other bill is dated the day it is paid.
+   */
+  amendedFrom?: string
   actorId: string
   now?: Date
 }
@@ -137,6 +143,25 @@ export type CreateBillResult =
   | { ok: false; code: 'OPEN_PRICE_NEEDS_AMOUNT'; productId: string; productName: string }
   /** An item that has colours (`variants.ts`), on a line: the colour is the thing sold. */
   | { ok: false; code: 'PICK_A_VERSION'; productId: string; productName: string }
+  /** A correction dated after today. */
+  | { ok: false; code: 'DATE_IN_FUTURE' }
+  /** A correction dated inside a closed period (`books.ts`). */
+  | PeriodClosed
+
+/** Why a bill cannot be edited (`correct.ts`). */
+export type AmendBillRefusal =
+  | PeriodClosed
+  | { ok: false; code: 'DATE_IN_FUTURE' }
+  /** Part of it was written off; the write-off is cancelled first. */
+  | { ok: false; code: 'HAS_WRITE_OFF' }
+  /** Goods were taken back against it; the return is against its lines. */
+  | { ok: false; code: 'HAS_RETURNS'; returnCount: number }
+  /** Another correction of it has been paid. */
+  | { ok: false; code: 'ALREADY_CORRECTED'; docNo: string }
+  /** Another correction of it is open at a counter. */
+  | { ok: false; code: 'BEING_CORRECTED' }
+
+export type AmendBillResult = CreateBillResult | AmendBillRefusal
 
 export type SubmitBillResult =
   | {
@@ -149,7 +174,14 @@ export type SubmitBillResult =
        * setting would mean nothing.
        */
       shortfalls: StockShortfall[]
+      /**
+       * The bill this one corrected, now cancelled, and how much of what was
+       * already paid on it was set against this one. Absent on a bill that
+       * corrects nothing.
+       */
+      corrected?: { docNo: string; applied: Money }
     }
+  | AmendBillRefusal
   | { ok: false; code: 'INSUFFICIENT_STOCK'; shortfalls: StockShortfall[] }
   /** A line sells for less than it cost (`services/belowCost.ts`). */
   | BelowCostRefusal

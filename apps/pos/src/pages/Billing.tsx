@@ -26,6 +26,7 @@ import { TotalsPanel } from './billing/TotalsPanel'
 import { CustomerPicker } from './billing/CustomerPicker'
 import { PaymentDialog, type TenderLine } from './billing/PaymentDialog'
 import { DoneDialog, type CompletedBill } from './billing/DoneDialog'
+import { CorrectionBar } from './billing/CorrectionBar'
 import { OpenPriceDialog } from './billing/OpenPriceDialog'
 import { useScanChoice, codeOnSeveral } from '../ui/ScanChoice'
 import { usePriceChoice } from '../ui/PriceChoice'
@@ -326,7 +327,7 @@ export default function Billing() {
 
     const cash = tenders.find((t) => t.method === 'cash' && t.tendered !== undefined)
     const change = cash?.tendered ? { change: cash.tendered - cash.amount } : {}
-    setDone({ billId, docNo: result.docNo, total: totals.grandTotal, points: result.pointsEarned, ...change })
+    setDone({ billId, docNo: result.docNo, total: totals.grandTotal, points: result.pointsEarned, ...change, ...(result.corrected ? { corrected: result.corrected } : {}) })
     setPrintMsg(null)
     // Print straight away; the dialog stays up so a failed print can be retried.
     void printBill(db, billId).then((r) => { if (!r.ok) setPrintMsg(r.message) })
@@ -375,6 +376,7 @@ export default function Billing() {
       {confirmUi}
       <div className="bill-left">
         <TabStrip tabs={tabs} activeId={active.tabId} onClose={(cart) => void closeTab(cart)} />
+        {active.amends && <CorrectionBar amends={active.amends} onChange={(amends) => tabs.patch((c) => ({ ...c, amends }))} />}
 
         <div className="scan-wrap">
           <div className="scan-bar" ref={scanBox}>

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, and, isNotNull } from 'drizzle-orm'
 import type { SqlDriver } from '../../db/driver.js'
 import { q, schema } from '../../db/q.js'
 import { businessDate } from '../../dates.js'
@@ -225,14 +225,30 @@ export async function postCreditNote(
   return { paymentId, docNo, allocated: plan.allocated }
 }
 
+export type CancelPaymentResult =
+  | { ok: true; paymentId: string }
+  | PeriodClosed
+  /**
+   * The money this receipt left unspent has since been handed back to the
+   * customer. Cancelling it would leave them owing that much with nothing on
+   * the khata to say so; the refund is cancelled first.
+   */
+  | { ok: false; code: 'ADVANCE_REFUNDED'; refunded: Money }
+
 export async function cancelPayment(
   db: SqlDriver,
   input: { paymentId: string; reason?: string; actorId: string; now?: Date },
-): Promise<{ ok: true; paymentId: string } | PeriodClosed> {
+): Promise<CancelPaymentResult> {
   await requirePermission(db, input.actorId, 'payment', 'cancel')
   const now = input.now ?? new Date()
   const [row] = await q(db)
-    .select({ docstatus: schema.paymentEntries.docstatus, postingDate: schema.paymentEntries.postingDate })
+    .select({
+      docstatus: schema.paymentEntries.docstatus,
+      postingDate: schema.paymentEntries.postingDate,
+      customerId: schema.paymentEntries.customerId,
+      partyType: schema.paymentEntries.partyType,
+      direction: schema.paymentEntries.direction,
+    })
     .from(schema.paymentEntries)
     .where(eq(schema.paymentEntries.id, input.paymentId))
   if (!row) throw new Error(`unknown payment: ${input.paymentId}`)
@@ -240,18 +256,93 @@ export async function cancelPayment(
   const closed = await closedFor(db, row.postingDate)
   if (closed) return closed
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx): Promise<CancelPaymentResult> => {
     await recheckDocStatus(tx, 'payment_entries', input.paymentId, 'payment', 'cancel')
+    if (row.partyType === 'customer' && row.direction === 'in' && row.customerId) {
+      const refunded = await refundedOutOf(tx, row.customerId, input.paymentId)
+      if (refunded > 0) return { ok: false, code: 'ADVANCE_REFUNDED', refunded }
+    }
     await q(tx).update(schema.paymentEntries)
       .set({ docstatus: CANCELLED, updatedAt: now.toISOString() })
       .where(eq(schema.paymentEntries.id, input.paymentId))
     await reverseVoucherGl(tx, 'payment', input.paymentId)
+    await undoDrawer(tx, input.paymentId, input.actorId, now)
+    /* A customer archived once they were settled owes again now. Archived,
+       they are on no list and in no total, so the debt would be on no screen;
+       they come back onto the lists with it. */
+    if (row.customerId) {
+      await q(tx).update(schema.customers)
+        .set({ deletedAt: null, updatedAt: now.toISOString() })
+        .where(and(eq(schema.customers.id, row.customerId), isNotNull(schema.customers.deletedAt)))
+    }
     await writeAudit(tx, { actorId: input.actorId }, {
       entity: 'payment_entries', entityId: input.paymentId, action: 'cancel',
       docstatusFrom: SUBMITTED, docstatusTo: CANCELLED,
       after: { cancel_reason: input.reason ?? null },
     })
+    return { ok: true, paymentId: input.paymentId }
   })
+}
 
-  return { ok: true, paymentId: input.paymentId }
+/**
+ * How much of what has been handed back to the customer this receipt's
+ * unspent money is all that covers: what the refunds come to beyond what the
+ * customer's other receipts hold unspent. Zero when cancelling it leaves no
+ * refund uncovered.
+ */
+async function refundedOutOf(tx: SqlDriver, customerId: string, paymentId: string): Promise<Money> {
+  /* raw: receipts less their allocations to bills still standing, as
+     `advanceCredit` reads them, without its clamp at zero. */
+  const r = await tx.get<{ others: number; mine: number; out: number }>(
+    `WITH left AS (
+       SELECT pe.id, pe.amount - COALESCE((
+         SELECT SUM(pa.amount) FROM payment_allocations pa
+           JOIN bills b ON b.id = pa.bill_id AND b.docstatus <> 2
+          WHERE pa.payment_id = pe.id), 0) AS amount
+         FROM payment_entries pe
+        WHERE pe.customer_id = ? AND pe.party_type = 'customer' AND pe.docstatus = 1 AND pe.direction = 'in'
+     )
+     SELECT COALESCE((SELECT SUM(MAX(amount, 0)) FROM left WHERE id <> ?), 0) AS others,
+            COALESCE((SELECT MAX(amount, 0) FROM left WHERE id = ?), 0) AS mine,
+            COALESCE((SELECT SUM(amount) FROM payment_entries
+                       WHERE customer_id = ? AND party_type = 'customer' AND docstatus = 1 AND direction = 'out'), 0) AS out`,
+    [customerId, paymentId, paymentId, customerId],
+  )
+  if (!r || r.mine <= 0) return ZERO
+  return Math.max(0, Math.min(r.mine, r.out - r.others)) as Money
+}
+
+/**
+ * The drawer told: what this payment put in or took out goes back the other
+ * way, into the drawer open now at the counter it went through. Left out, a
+ * cancelled cash receipt stayed in the evening's expected count and the drawer
+ * came up short by it, as a cancelled refund once did (`returns/cancel.ts`).
+ */
+async function undoDrawer(tx: SqlDriver, paymentId: string, actorId: string, now: Date): Promise<void> {
+  const moved = await q(tx)
+    .select({
+      registerId: schema.cashSessions.registerId,
+      direction: schema.cashMovements.direction,
+      amount: schema.cashMovements.amount,
+      method: schema.cashMovements.method,
+      sourceType: schema.cashMovements.sourceType,
+    })
+    .from(schema.cashMovements)
+    .innerJoin(schema.cashSessions, eq(schema.cashSessions.id, schema.cashMovements.sessionId))
+    .where(eq(schema.cashMovements.sourceId, paymentId))
+  for (const m of moved) {
+    if (m.sourceType.endsWith('_cancel')) continue
+    const session = await openSessionFor(tx, m.registerId)
+    if (!session) continue
+    await postCashMovement(tx, {
+      sessionId: session,
+      direction: m.direction === 'in' ? 'out' : 'in',
+      amount: m.amount,
+      method: m.method as 'cash' | 'upi' | 'card',
+      sourceType: `${m.sourceType}_cancel`,
+      sourceId: paymentId,
+      userId: actorId,
+      now,
+    })
+  }
 }

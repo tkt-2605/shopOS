@@ -19,7 +19,7 @@ export {
   RULE_46F_THRESHOLD,
 } from '../services/billing.js'
 export type {
-  BillLineInput, CreateBillInput, CreateBillResult,
+  AmendBillRefusal, AmendBillResult, BillLineInput, CreateBillInput, CreateBillResult,
   PaymentInput, PaymentMethod, SubmitBillInput, SubmitBillResult,
   CancelBillResult, BillTotals,
 } from '../services/billing.js'

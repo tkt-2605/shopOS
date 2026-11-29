@@ -66,6 +66,12 @@ export interface Cart {
    * `submitBill` when the money is taken, never before.
    */
   fromOrder: { id: string; docNo: string } | null
+  /**
+   * The issued bill this cart corrects (`amendBill`), with the date the
+   * correction is issued on and its notes. Null on any other cart, which is
+   * dated the day it is paid.
+   */
+  amends: { billId: string; docNo: string; postingDate: string; notes: string } | null
   /** True while being rebuilt from a draft; autosave must not run. */
   hydrating: boolean
 }
@@ -85,6 +91,7 @@ export function emptyCart(): Cart {
     discountPercent: false,
     error: null,
     fromOrder: null,
+    amends: null,
     hydrating: false,
   }
 }
@@ -180,7 +187,10 @@ export async function repriceCart(db: SqlDriver, cart: Cart): Promise<(cart: Car
 
 export function snapshotOf(
   cart: Cart,
-): { customerId: string | null; billDiscount: number; convertedFrom: string | null; lines: BillLineInput[] } {
+): {
+  customerId: string | null; billDiscount: number; convertedFrom: string | null; lines: BillLineInput[]
+  postingDate?: string; notes?: string
+} {
   const lines = cart.lines.map((line): BillLineInput => ({
     productId: line.product.id,
     saleUnit: line.saleUnit,
@@ -222,6 +232,8 @@ export function snapshotOf(
     billDiscount: totals.discount,
     convertedFrom: cart.fromOrder?.id ?? null,
     lines,
+    // A correction's date and notes travel with it; no other cart has any.
+    ...(cart.amends ? { postingDate: cart.amends.postingDate, notes: cart.amends.notes } : {}),
   }
 }
 
@@ -270,6 +282,9 @@ export async function cartFromDraft(db: SqlDriver, detail: DraftDetail): Promise
     discountPercent: false,
     error: null,
     fromOrder: detail.fromOrder,
+    amends: detail.amends
+      ? { ...detail.amends, postingDate: detail.postingDate, notes: detail.notes ?? '' }
+      : null,
     hydrating: false,
   }
   return cart

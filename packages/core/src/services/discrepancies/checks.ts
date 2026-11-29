@@ -103,15 +103,14 @@ export async function paidTwice(db: SqlDriver): Promise<Discrepancy[]> {
     payments: string; last_at: string
   }>(
     `SELECT b.id, b.doc_no AS bill_no, b.customer_name, b.customer_id,
-            (SELECT COALESCE(SUM(bp.amount), 0) FROM bill_payments bp
-              WHERE bp.bill_id = b.id AND bp.method = 'credit') AS owed,
+            b.credit_total AS owed,
             SUM(a.amount) AS paid, GROUP_CONCAT(p.doc_no, ', ') AS payments, MAX(p.created_at) AS last_at
        FROM bills b
        JOIN payment_allocations a ON a.bill_id = b.id
        JOIN payment_entries p ON p.id = a.payment_id AND p.docstatus = 1
       WHERE b.docstatus = 1
       GROUP BY b.id
-     HAVING COUNT(DISTINCT p.id) > 1 AND SUM(a.amount) > owed`)
+     HAVING COUNT(DISTINCT p.id) > 1 AND SUM(a.amount) > b.credit_total`)
   return rows.map((r) => ({
     key: `paid_twice:${r.id}:${r.paid}`,
     kind: 'paid_twice',
@@ -144,7 +143,7 @@ export async function advanceSpentTwice(db: SqlDriver): Promise<Discrepancy[]> {
             GROUP_CONCAT(b.doc_no, ', ') AS bills, MAX(p.updated_at) AS last_at
        FROM payment_entries p
        JOIN payment_allocations a ON a.payment_id = p.id
-       JOIN bills b ON b.id = a.bill_id
+       JOIN bills b ON b.id = a.bill_id AND b.docstatus <> 2
        LEFT JOIN customers c ON c.id = p.customer_id
       WHERE p.docstatus = 1 AND p.party_type = 'customer' AND p.direction = 'in'
       GROUP BY p.id
@@ -201,10 +200,20 @@ export async function pointsSpentTwice(db: SqlDriver): Promise<Discrepancy[]> {
  * sale, the goods out twice and the customer charged twice.
  */
 export async function correctedTwice(db: SqlDriver): Promise<Discrepancy[]> {
+  /* raw: a recursive CTE. Grouped by the bill each chain started from, not by
+     a bill's direct corrections: A corrected to B on one counter, and to C and
+     then C to D on another, leaves B and D standing, which hang off different
+     bills. */
   const rows = await db.query<{ id: string; doc_no: string; customer_name: string | null; bills: string; last_at: string }>(
-    `SELECT o.id, o.doc_no, o.customer_name, GROUP_CONCAT(b.doc_no, ', ') AS bills, MAX(b.created_at) AS last_at
-       FROM bills o
-       JOIN bills b ON b.amended_from = o.id AND b.docstatus = 1
+    `WITH RECURSIVE chain(root, id) AS (
+       SELECT id, id FROM bills WHERE amended_from IS NULL
+       UNION ALL
+       SELECT chain.root, b.id FROM bills b JOIN chain ON b.amended_from = chain.id
+     )
+     SELECT o.id, o.doc_no, o.customer_name, GROUP_CONCAT(b.doc_no, ', ') AS bills, MAX(b.created_at) AS last_at
+       FROM chain
+       JOIN bills o ON o.id = chain.root
+       JOIN bills b ON b.id = chain.id AND b.docstatus = 1
       GROUP BY o.id
      HAVING COUNT(*) > 1`)
   return rows.map((r) => ({
@@ -214,7 +223,7 @@ export async function correctedTwice(db: SqlDriver): Promise<Discrepancy[]> {
     at: r.last_at,
     amount: null,
     title: `Bill ${r.doc_no} was corrected twice`,
-    detail: `${r.bills} were both raised to replace ${r.doc_no}${r.customer_name ? ` (${r.customer_name})` : ''}.`,
+    detail: `${r.bills} all stand for the sale first billed as ${r.doc_no}${r.customer_name ? ` (${r.customer_name})` : ''}.`,
     action: 'Two counters corrected this bill while they could not reach each other, so the goods went out and '
       + 'the customer was charged twice. Cancel the corrected bill that should not stand.',
     refs: [r.doc_no, ...r.bills.split(', ')],

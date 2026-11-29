@@ -129,7 +129,7 @@ export async function searchCustomers(
                    WHERE b.customer_id = customers.id AND b.docstatus = 1), 0)
       - COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa
                     JOIN payment_entries pe ON pe.id = pa.payment_id AND pe.docstatus = 1
-                    JOIN bills b2 ON b2.id = pa.bill_id
+                    JOIN bills b2 ON b2.id = pa.bill_id AND b2.docstatus = 1
                    WHERE b2.customer_id = customers.id), 0)`
 
   const advance = sql<Money>`
@@ -139,6 +139,7 @@ export async function searchCustomers(
                        AND pe.docstatus = 1 AND pe.direction = 'in'), 0)
         - COALESCE((SELECT SUM(pa.amount) FROM payment_allocations pa
                       JOIN payment_entries pe2 ON pe2.id = pa.payment_id
+                      JOIN bills b3 ON b3.id = pa.bill_id AND b3.docstatus <> 2
                      WHERE pe2.customer_id = customers.id AND pe2.docstatus = 1
                        AND pe2.direction = 'in'), 0)
         - COALESCE((SELECT SUM(pe3.amount) FROM payment_entries pe3

@@ -5,11 +5,13 @@ import { newId } from '../../ids.js'
 import { add } from '../../money.js'
 import type { ComputedTotals } from '../../domain/billTotals.js'
 import { DRAFT } from '../../integrity/docstatus.js'
+import { businessDate } from '../../dates.js'
 import { writeAudit } from '../../integrity/audit.js'
 import { type ComputedLine, priceBill } from './price.js'
 import type { CreateBillInput, CreateBillResult } from './types.js'
 import { requirePermission } from '../../integrity/permissions.js'
 import { requireMayTakeMoney } from '../extraCounters.js'
+import { refusedCorrectionDate } from './correctGuards.js'
 
 /*
  * A bill before it is final: created, and saved again as the cashier works.
@@ -66,6 +68,14 @@ export async function createBill(db: SqlDriver, input: CreateBillInput): Promise
      so a bill already open on a till that has just gone view-only can be
      finished. See `extraCounters.ts`. */
   await requireMayTakeMoney(db)
+  /* A correction is the one bill whose date means anything before it is
+     paid: it is the date it will be issued on. Any other draft is dated the
+     day it is paid (`submitBill`). */
+  if (input.amendedFrom) {
+    await requirePermission(db, input.actorId, 'bill', 'amend')
+    const dated = await refusedCorrectionDate(db, input.postingDate ?? businessDate(input.now ?? new Date()), input.now ?? new Date())
+    if (dated) return dated
+  }
   const priced = await priceBill(db, input)
   if (!priced.ok) return priced
 
@@ -92,6 +102,7 @@ export async function createBill(db: SqlDriver, input: CreateBillInput): Promise
       placeOfSupply: meta.placeOfSupply,
       notes: meta.notes,
       convertedFrom: input.convertedFrom ?? null,
+      amendedFrom: input.amendedFrom ?? null,
       createdBy: input.actorId,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -143,10 +154,27 @@ export async function saveDraft(
 ): Promise<SaveDraftResult> {
   await requirePermission(db, input.actorId, 'bill', 'create')
   const [existing] = await q(db)
-    .select({ docstatus: schema.bills.docstatus })
+    .select({
+      docstatus: schema.bills.docstatus,
+      amendedFrom: schema.bills.amendedFrom,
+      postingDate: schema.bills.postingDate,
+      notes: schema.bills.notes,
+    })
     .from(schema.bills)
     .where(eq(schema.bills.id, input.billId))
   if (!existing || existing.docstatus !== DRAFT) return { ok: false, code: 'NOT_A_DRAFT' }
+
+  /* A correction keeps its date and notes across saves that do not name
+     them: the counter saves the cart on every keystroke, and a cart that
+     has no date of its own must not put today's on a correction. */
+  if (existing.amendedFrom) {
+    await requirePermission(db, input.actorId, 'bill', 'amend')
+    const now = input.now ?? new Date()
+    const postingDate = input.postingDate ?? existing.postingDate
+    const dated = await refusedCorrectionDate(db, postingDate, now)
+    if (dated) return dated
+    input = { ...input, postingDate, ...(input.notes === undefined && existing.notes !== null ? { notes: existing.notes } : {}) }
+  }
 
   const priced = await priceBill(db, input, input.billId)
   if (!priced.ok) return priced

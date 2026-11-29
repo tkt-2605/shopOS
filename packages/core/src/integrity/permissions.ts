@@ -54,7 +54,9 @@ export type ResourcePermissions = Record<Capability, boolean>
  * — it is a claim about the code, not a wish.
  */
 export const ENFORCED: Record<Resource, readonly Capability[]> = {
-  bill: ['create', 'write', 'cancel'],
+  /* `amend` is editing a bill (`billing/correct.ts`): any line, the
+     customer, the payment and the date. Admin's alone by default. */
+  bill: ['create', 'write', 'cancel', 'amend'],
   sales_return: ['create', 'submit', 'cancel'],
   payment: ['create', 'cancel'],
   stock_entry: ['submit'],
@@ -219,7 +221,9 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     name: 'Manager',
     description: 'Everything operational; cannot change staff or permissions',
     resources: {
-      bill: fullPermissions(),
+      /* Not `amend`: editing an issued bill, its date included, is the
+         owner's to hand out (088). */
+      bill: { ...fullPermissions(), amend: false },
       sales_return: fullPermissions(),
       payment: fullPermissions(),
       stock_entry: fullPermissions(),
