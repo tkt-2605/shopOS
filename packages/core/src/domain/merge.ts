@@ -8,6 +8,15 @@
  *
  * ── The rule, in order ─────────────────────────────────────────────────────
  *
+ * 0. **A document's status only goes forward.** Of two copies of a document
+ *    at different `docstatus`, the further one wins -- cancelled over
+ *    submitted over draft -- whatever their revisions. A revision counts
+ *    edits, and a submitted copy can collect more of them (a return touches
+ *    its bill) than the copy another till cancelled; by revision alone that
+ *    till kept the bill standing for good while every other till held it
+ *    cancelled, since none of them will take a document backwards
+ *    (`refusedAsSubmitted`). Found by the edits simulation, seed 32676.
+ *
  * 1. **Higher `rev` wins.** A revision only ever rises, and it rises on every
  *    local change — 019 made that a trigger rather than a convention, and 022
  *    extended it to a document whose lines changed. So a higher revision means
@@ -42,6 +51,8 @@
 
 export type Side = 'mine' | 'theirs'
 
+const STATUS: Record<number, string> = { 0: 'draft', 1: 'submitted', 2: 'cancelled' }
+
 export interface Versioned {
   /** Absent on a table that carries no revision. Then rule 1 cannot apply. */
   rev?: number | null
@@ -52,6 +63,8 @@ export interface Versioned {
    * time both tie. See `decideRow`.
    */
   content?: string | null
+  /** A document's `docstatus`; absent for any other row. See rule 0. */
+  docstatus?: number | null
 }
 
 export interface MergeInput {
@@ -68,6 +81,7 @@ export interface MergeInput {
 }
 
 export type MergeReason =
+  | 'status_forward'
   | 'higher_rev'
   | 'later_timestamp'
   | 'content_tiebreak'
@@ -89,6 +103,17 @@ export interface MergeDecision {
 export function decideRow(input: MergeInput): MergeDecision {
   const { mine, theirs } = input
   const contested = input.bothChangedSinceLastSync === true
+
+  const myStatus = numberOr(mine.docstatus)
+  const theirStatus = numberOr(theirs.docstatus)
+  if (myStatus !== null && theirStatus !== null && myStatus !== theirStatus) {
+    return decide(
+      myStatus > theirStatus ? 'mine' : 'theirs',
+      'status_forward',
+      contested,
+      `a document's status goes only forward: ${STATUS[Math.max(myStatus, theirStatus)] ?? Math.max(myStatus, theirStatus)} over ${STATUS[Math.min(myStatus, theirStatus)] ?? Math.min(myStatus, theirStatus)}`,
+    )
+  }
 
   const myRev = numberOr(mine.rev)
   const theirRev = numberOr(theirs.rev)

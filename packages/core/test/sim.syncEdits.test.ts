@@ -329,19 +329,19 @@ const ORDERS: Record<string, Order> = {
 describe.each(Object.keys(ORDERS))('meeting %s', (orderName) => {
   const meet = ORDERS[orderName]!
 
-  /* PRE-EXISTING, not the edit: a cash bill of A's counter cancelled on B
-     posts B's refund into A's drawer session (`cancelBillIn` uses the bill's
-     register), the session's movements are whole-document lines, and after
-     any amount of syncing B keeps its own movement and A keeps A's: the
-     tills never agree on that drawer. */
-  it.fails('control: one cash bill cancelled on two tills apart, no edit -- cash_movements never converge', async () => {
+  /* Was a bug (fixed 1 Dec): a cash bill of A's counter cancelled on B posts
+     B's refund into A's drawer session, and the session's movements merged as
+     whole-document lines -- each till kept its own for good. They now merge
+     by union, and the second refund is named on the problems page. */
+  it('control: one cash bill cancelled on two tills apart, no edit -- the drawers agree and the double refund is reported', async () => {
     const s = await shop()
     const bill = await sell(s, s.a, 3, 'cash', null)
     await converge(s)
     expect((await cancel(s, s.a, bill)).ok).toBe(true)
     expect((await cancel(s, s.b, bill)).ok).toBe(true)
     await meet(s)
-    await settled(s)
+    const h = await settled(s)
+    expect(h.reported).toContain('cancelled_twice')
   })
 
   it('one credit bill edited on two tills apart: corrected twice and the advance spent twice, both reported', async () => {
@@ -412,19 +412,19 @@ describe.each(Object.keys(ORDERS))('meeting %s', (orderName) => {
     expect(await customerOutstanding(s.c.db, s.other)).toBe(rupees(400))
   })
 
-  /* BUG: the original is cancelled once in the books (its reversal entries
-     have fixed ids, so the two tills' reversals are one) but its cash goes
-     back out of two drawers (each cancelling posts its own movement, in its
-     own session), and nothing on the problems page says so. Books' cash 200
-     against drawers -100 on every till, with no discrepancy. */
-  it.fails('cancelled on A while edited on B (cash): the books and the drawers disagree, unreported', async () => {
+  /* Was a bug (fixed 1 Dec): the original is cancelled once in the books (its
+     reversal entries have fixed ids) but its cash goes back out of two drawers,
+     and nothing said so. The drawers now merge by union and the problems page
+     names the second refund (`cancelled_twice`). */
+  it('cancelled on A while edited on B (cash): the second refund is reported', async () => {
     const s = await shop()
     const bill = await sell(s, s.a, 3, 'cash', null)
     await converge(s)
     expect((await cancel(s, s.a, bill)).ok).toBe(true)
     expect((await correct(s, s.b, bill, 2, 'cash', null)).ok).toBe(true)
     await meet(s)
-    await settled(s)
+    const h = await settled(s)
+    expect(h.reported).toContain('cancelled_twice')
   })
 
   it('cancelled on A while edited on B (credit, nothing paid): the correction stands, nothing wrong', async () => {
@@ -562,7 +562,12 @@ describe('a till that has the cancelling of the original but not yet its correct
    leaves the books' cash apart from the drawers by the original's cash for
    good, and once done the page says nothing at all. */
 describe('after the shop follows the remedy for a bill corrected twice', () => {
-  it.fails('cancelling the extra correction leaves books and drawers agreeing', async () => {
+  /* Each counter's correction handed the original's money back out of its
+     drawer, so the original went back twice. Cancelling the extra correction
+     answers "corrected twice" but puts no cash back: the double refund stays
+     on the problems page, by name, until somebody recovers it. (Was expected
+     to clear entirely; that would have hidden money that left the drawer.) */
+  it('cancelling the extra correction clears "corrected twice" and leaves the double refund named', async () => {
     const s = await shop()
     const bill = await sell(s, s.a, 3, 'cash', null)
     await converge(s)
@@ -574,22 +579,61 @@ describe('after the shop follows the remedy for a bill corrected twice', () => {
     expect((await cancel(s, s.a, onB.billId)).ok).toBe(true)
     await converge(s)
     const h = await settled(s)
-    expect(h.reported).toEqual([])
+    expect(h.reported).toEqual(['cancelled_twice'])
+    expect(h.wrong.every((w) => w.includes('cash in the books'))).toBe(true)
+  })
+})
+
+/* Was a bug (found by the random days below, seed 119785; fixed 1 Dec): the
+   original's stock reversal can reach a till before the original's cancelling
+   does -- they are separate records in the feed. A till that then edited
+   (cancelled) the bill wrote its own reversal and valued the books' reversal
+   from both tills' movements, at twice the cost; the main refused that row
+   and the books stopped balancing. `stockValueOf` now counts one set (the
+   lowest device's), and the cancelling till takes back the second set itself
+   (`billing/reversedTwice.ts`) as a merge would have. */
+describe('a bill only partly arrived on a till', () => {
+  it('cannot be cancelled or edited there until the rest arrives, and then can', async () => {
+    const s = await shop()
+    const bill = await sell(s, s.a, 2, 'cash', null)
+    const [all] = await s.a.db.query<{ n: number }>(
+      `SELECT count(*) n FROM gl_entries WHERE voucher_type = 'bill' AND voucher_id = ?`, [bill])
+    const full = all!.n
+    const partly = await trickleUntil(s.b, s.a, async () => {
+      if ((await docstatus(s.b, bill)) !== 1) return false
+      const [g] = await s.b.db.query<{ n: number }>(
+        `SELECT count(*) n FROM gl_entries WHERE voucher_type = 'bill' AND voucher_id = ?`, [bill])
+      const [m] = await s.b.db.query<{ n: number }>(
+        `SELECT count(*) n FROM stock_ledger WHERE voucher_type = 'bill' AND voucher_id = ?`, [bill])
+      /* Its stock not here, or only some of its entries in the books. (None of
+         them at all is safe: the bill is then posted from its own records,
+         alike on every till.) */
+      return m!.n === 0 || (g!.n > 0 && g!.n < full)
+    })
+    expect(partly).toBe(true)
+    expect(await cancel(s, s.b, bill)).toMatchObject({ ok: false, code: 'NOT_ARRIVED' })
+    expect(await as(s.b.id, () => amendBill(s.b.db, { billId: bill, actorId: s.admin, now: JUNE_10 })))
+      .toMatchObject({ ok: false, code: 'NOT_ARRIVED' })
+    await converge(s)
+    expect((await cancel(s, s.b, bill)).ok).toBe(true)
+    await converge(s)
+    expect((await settled(s)).wrong).toEqual([])
+  })
+})
+
+describe('one drawer, written on two tills apart', () => {
+  it('a sale on A while B cancels another bill of A: both movements reach every till', async () => {
+    const s = await shop()
+    const first = await sell(s, s.a, 2, 'cash', null)
+    await converge(s)
+    expect((await cancel(s, s.b, first)).ok).toBe(true)
+    await sell(s, s.a, 1, 'cash', null)
+    await converge(s)
+    const h = await settled(s)
     expect(h.wrong).toEqual([])
   })
 })
 
-/* BUG (found by the random days below, seed 119785): the original's stock
-   reversal can reach a till before the original's cancelling does -- they
-   are separate records in the feed. A till that then edits (cancels) the
-   bill itself writes its own reversal movements and values the books'
-   reversal from `stockValueOf(tx, 'bill_reversal', id)`, which now sums
-   both tills' movements: the `bill:<id>:r3` stock line is posted at twice
-   the cost. That row's id is fixed, so the main refuses the other till's
-   copy as an edit of an append-only row (quarantined), and the main and
-   the third till are left with books that do not balance by the cost of
-   the goods. Reported only as "books unbalanced" -- the shop is told to
-   call support -- and the tills never agree. */
 describe('a till that has the original\'s stock reversal but not yet its cancelling', () => {
   async function stockAheadOnB(how: 'correct' | 'cancel') {
     const s = await shop()
@@ -605,7 +649,7 @@ describe('a till that has the original\'s stock reversal but not yet its cancell
     return { s, bill, found }
   }
 
-  it.fails('B edits the bill then: the books stay balanced and the tills agree', async () => {
+  it('B edits the bill then: the books stay balanced and the tills agree', async () => {
     const { s, bill, found } = await stockAheadOnB('correct')
     expect(found).toBe(true)
     expect((await correct(s, s.b, bill, 2, 'cash', null)).ok).toBe(true)
@@ -614,7 +658,7 @@ describe('a till that has the original\'s stock reversal but not yet its cancell
     expect(h.wrong.filter((w) => !w.includes('cash in the books'))).toEqual([])
   })
 
-  it.fails('control, no edit: B cancels the bill then -- the same', async () => {
+  it('control, no edit: B cancels the bill then -- the same', async () => {
     const { s, bill, found } = await stockAheadOnB('cancel')
     expect(found).toBe(true)
     expect((await cancel(s, s.b, bill)).ok).toBe(true)
@@ -650,7 +694,7 @@ describe.each(['correct', 'cancel'] as const)('a return on B while A does %s to 
    C's own problems page has nothing to say about the original:
    on C the bill was sold, part returned, and corrected besides. */
 describe.each(['correct', 'cancel'] as const)('two returns on C either side of B doing %s to the bill', (how) => {
-  it.fails('the tills agree on the original afterwards', async () => {
+  it('the tills agree on the original afterwards', async () => {
     const s = await shop()
     const bill = await sell(s, s.a, 3, 'cash', null)
     await converge(s)
@@ -799,15 +843,13 @@ describe('random days of trade with edits, three tills apart', () => {
       const h = o.health
       for (const k of h.reported) kinds[k] = (kinds[k] ?? 0) + 1
       const diverged = h.wrong.filter((w) => w.includes('differs') || w.includes('quarantined') || w.includes('books off') || w.includes('drift'))
-      /* The bugs pinned above, by what they leave behind:
-         - the original cancelled twice: one reversal in the books, two from the drawers;
-         - a till cancelling with another's stock reversal already in hand:
-           gl/stock rows apart, the main quarantining a books row, books off;
-         - a return racing a cancelling: the bill itself apart;
-         - (SIM_FREE only) a drawer written from another till: its movements apart. */
+      /* Every till must end up holding the same rows with balanced books and no
+         drift. Until 1 Dec four bugs were tolerated here by what they left
+         behind (rows apart, a books row quarantined, books off); all four are
+         fixed, so any divergence now fails. What may remain is the drawers
+         differing from the books' cash -- money really handed back twice --
+         and only while the problems page names it. */
       const known = (w: string) => w.includes('cash in the books')
-        || w.includes('gl_entries differs') || w.includes('stock_ledger differs') || w.includes('append-only')
-        || w.includes('books off') || w.includes('bills differs') || (FREE && w.includes('cash_movements differs'))
       const knownDivergence = diverged.length > 0 && diverged.every(known)
       const unexplained = h.wrong.filter((w) => !known(w) && !(knownDivergence && w.includes('outstanding')))
       if (o.threw.length || unexplained.length && naming(h).length === 0 || diverged.length && !knownDivergence) {

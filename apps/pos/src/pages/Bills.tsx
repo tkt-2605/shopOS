@@ -18,7 +18,7 @@ import { requestRepeat } from '../core/repeat'
 import { useShopChanged } from '../core/useShopChanged'
 import { countAttachments } from '@shopos/core'
 import { BillBody } from './bills/BillBody'
-import { correctionMessage, isCorrectionRefusal } from './billing/submitMessage'
+import { correctionMessage, isCorrectionRefusal, NOT_ARRIVED_MESSAGE } from './billing/submitMessage'
 
 /** A page of bills. Enough to scroll, few enough that the query stays quick. */
 const PAGE = 50
@@ -234,7 +234,9 @@ export default function Bills() {
           ? `This bill has ${result.returnCount} return(s) against it. Cancel those first.`
           : result.code === 'PERIOD_CLOSED'
             ? periodClosedMessage(result.closedThrough)
-            : `Payments have been recorded against this bill. Cancel those first.`,
+            : result.code === 'NOT_ARRIVED'
+              ? NOT_ARRIVED_MESSAGE
+              : `Payments have been recorded against this bill. Cancel those first.`,
       )
       return
     }

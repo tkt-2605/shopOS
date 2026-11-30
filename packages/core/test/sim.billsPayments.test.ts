@@ -209,10 +209,10 @@ async function checkWorld(w: World, where: string): Promise<void> {
     `SELECT r.id, r.points, b.doc_no, e.cancelled_at FROM loyalty_redemptions r
        JOIN bills b ON b.id = r.bill_id JOIN loyalty_entries e ON e.id = r.loyalty_entry_id
       WHERE r.reversed_at IS NULL AND (b.docstatus <> 1 OR e.cancelled_at IS NOT NULL)`)
-  /* KNOWN BUG (see the it.fails below): points earned on a bill and spent on a
-     later one stay spent when the earning bill is cancelled or corrected. Counted
-     rather than failed, so the walk can carry on; a redemption on a cancelled
-     bill is still a failure. */
+  /* By the return's rule, points already spent from an entry whose bill is
+     later cancelled stay spent: the shop forgoes them. A correction carries
+     them onto what it earns (`carrySpentPoints`); a plain cancel, or a
+     correction that earned less, leaves the rest here. Counted, not failed. */
   for (const g of ghostRedemptions as { b_docstatus?: number; cancelled_at: string | null }[]) {
     if (g.cancelled_at !== null) knownGhostPoints++
   }
@@ -837,21 +837,15 @@ describe('bugs found by the simulator', () => {
   })
 
   /*
-   * BUG: points earned on a bill and spent on a later one survive the earning
-   * bill being corrected, and the correction earns them again.
-   *
-   * A (₹1,000 cash) earns 10 points; B redeems those 10. Correcting A cancels
-   * A's loyalty entry (`cancelBillIn` sets `cancelled_at`) while B's redemption
-   * against it stands, and A' earns 10 fresh points. The customer has now spent
-   * 10 and holds 10 more, from one ₹1,000 purchase. `reconcileLoyalty` and the
-   * problems page say nothing. The same happens with a plain `cancelBill`, and
-   * with a correction for less, where the points spent exceed what A' earns.
-   *
-   * At fault: `cancelBillIn` in services/billing/cancel.ts -- it should claw back
-   * (or refuse over) points of this bill's entry that were already consumed,
-   * the way a return does (`clawBackPoints`).
+   * Was a bug (fixed 1 Dec): A (₹1,000 cash) earns 10 points; B redeems those
+   * 10. Correcting A cancelled A's entry while B's redemption against it stood,
+   * and A' earned 10 fresh points -- spent 10 and holding 10 more, from one
+   * purchase. `carrySpentPoints` (services/billing/carryPoints.ts) now moves B's
+   * redemption onto A''s entry. What does not fit (a correction for less, or to
+   * another customer) and a plain cancel stay spent from the cancelled entry,
+   * which is the return's rule: the shop forgoes points already spent.
    */
-  it.fails('points spent from a bill are not given back again when that bill is corrected', async () => {
+  it('points spent from a bill are not given back again when that bill is corrected', async () => {
     const w = await makeWorld({ loyalty: true })
     const c0 = w.customers[0]!
     const a = await sell(w, { lines: [{ p: 0, units: 10, discount: 0 }], customer: 0, billDiscount: 0 }, 'cash', dayDate(1))
@@ -869,6 +863,29 @@ describe('bugs found by the simulator', () => {
     if (!done.ok) throw new Error(done.code)
     // One ₹1,000 purchase and one ₹90 one, with 10 points spent: 1 point left, not 11.
     expect(await pointsAvailable(w, c0, dayDate(3))).toBe(1)
+  })
+
+  it('a correction for less carries what fits and the shop forgoes the rest, with no drift', async () => {
+    const w = await makeWorld({ loyalty: true })
+    const c0 = w.customers[0]!
+    const a = await sell(w, { lines: [{ p: 0, units: 10, discount: 0 }], customer: 0, billDiscount: 0 }, 'cash', dayDate(1))
+    if (!a.done.ok) throw new Error(a.done.code)
+    const b = await createBill(w.fx.db, { registerId: w.fx.seed.registerId, customerId: c0, lines: [{ productId: w.products[0]!.id, qty: fromUnits(1) }], actorId: w.fx.adminId, now: dayDate(2) })
+    if (!b.ok) throw new Error(b.code)
+    const paidB = await submitBill(w.fx.db, { billId: b.billId, payments: [{ method: 'cash', amount: rupees(90) }], redeemPoints: 10, actorId: w.fx.adminId, now: dayDate(2) })
+    if (!paidB.ok) throw new Error(paidB.code)
+
+    const fix = await amendBill(w.fx.db, { billId: a.billId, actorId: w.fx.adminId, now: dayDate(3) })
+    if (!fix.ok) throw new Error(fix.code)
+    const saved = await saveDraft(w.fx.db, { billId: fix.billId, registerId: w.fx.seed.registerId, customerId: c0, lines: [{ productId: w.products[0]!.id, qty: fromUnits(4) }], actorId: w.fx.adminId, now: dayDate(3) })
+    expect(saved.ok).toBe(true)
+    const done = await submitBill(w.fx.db, { billId: fix.billId, payments: [{ method: 'cash', amount: rupees(400) }], actorId: w.fx.adminId, now: dayDate(3) })
+    if (!done.ok) throw new Error(done.code)
+    // A' earned 4 and all 4 carry B's spending; the other 6 stay spent from A's cancelled entry.
+    expect(done.corrected?.pointsCarried).toBe(4)
+    expect(await pointsAvailable(w, c0, dayDate(3))).toBe(1)
+    expect(await reconcileLoyalty(w.fx.db)).toEqual([])
+    await checkWorld(w, 'correction for less')
   })
 })
 

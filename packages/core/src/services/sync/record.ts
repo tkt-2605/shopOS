@@ -182,10 +182,12 @@ export async function applyRecord(
       mine: {
         rev: numberOf(mine['rev']), updatedAt: textOf(mine['updated_at']),
         content: canonical(mine, columns, shape.incidental),
+        docstatus: DOCUMENT_TABLES.has(shape.table) ? numberOf(mine['docstatus']) : null,
       },
       theirs: {
         rev: numberOf(record.row['rev']), updatedAt: textOf(record.row['updated_at']),
         content: canonical(known(record.row, columns).row, columns, shape.incidental),
+        docstatus: DOCUMENT_TABLES.has(shape.table) ? numberOf(record.row['docstatus']) : null,
       },
       myDevice: deviceId(),
       theirDevice: batch.fromDevice,
@@ -357,8 +359,20 @@ async function linesRefused(
  * (`UNIQUE (payment_id, bill_id)`): two tills that allocated one payment to
  * one bill each wrote that pair under an id of their own, which is one
  * allocation, settled to the lower id on every till.
+ *
+ * `cash_movements`: a drawer's money in and out, as lines of its session. The
+ * session's own till sells into it, and another till cancelling or returning
+ * one of its bills hands the money back out of it too (`cancelBillIn` uses the
+ * bill's counter). Apart, each added a line and raised the session's revision;
+ * the heads then looked alike and each till kept its own movement for good --
+ * a drawer two tills never agreed on (sim.syncEdits, *one drawer*). Movements
+ * are never changed or removed, so every one either till holds is true. The
+ * value is the movement's own id: no two are the same movement.
  */
-const UNION_LINES: ReadonlyMap<string, string> = new Map([['payment_allocations', 'bill_id']])
+const UNION_LINES: ReadonlyMap<string, string> = new Map([
+  ['payment_allocations', 'bill_id'],
+  ['cash_movements', 'id'],
+])
 
 /**
  * Adds the arriving union lines this till does not hold. Says how many

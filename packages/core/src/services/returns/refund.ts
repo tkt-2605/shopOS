@@ -95,7 +95,7 @@ export async function restorePoints(tx: SqlDriver, billId: string, points: numbe
       eq(schema.loyaltyRedemptions.billId, billId),
       isNull(schema.loyaltyRedemptions.reversedAt),
     ))
-    .orderBy(schema.loyaltyRedemptions.createdAt)
+    .orderBy(schema.loyaltyRedemptions.createdAt, schema.loyaltyRedemptions.id)
 
   let remaining = points
   for (const row of rows) {
@@ -126,7 +126,7 @@ export async function unrestorePoints(tx: SqlDriver, billId: string, points: num
       isNull(schema.loyaltyRedemptions.reversedAt),
       gt(schema.loyaltyRedemptions.restored, 0),
     ))
-    .orderBy(desc(schema.loyaltyRedemptions.createdAt))
+    .orderBy(desc(schema.loyaltyRedemptions.createdAt), desc(schema.loyaltyRedemptions.id))
 
   let remaining = points
   for (const row of rows) {

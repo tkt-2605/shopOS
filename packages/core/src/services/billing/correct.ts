@@ -11,6 +11,9 @@ import { writeAudit } from '../../integrity/audit.js'
 import { cancelBillIn } from './cancel.js'
 import type { SubmitBillResult } from './types.js'
 
+export { carrySpentPoints } from './carryPoints.js'
+export { takeBackSecondReversal } from './arrived.js'
+
 /*
  * A bill edited: the corrected copy replaces the original in one transaction.
  *

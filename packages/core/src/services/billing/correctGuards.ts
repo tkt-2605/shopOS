@@ -5,6 +5,7 @@ import { businessDate } from '../../dates.js'
 import { DRAFT, SUBMITTED, CANCELLED } from '../../integrity/docstatus.js'
 import { closedFor } from '../books.js'
 import type { AmendBillRefusal } from './types.js'
+import { arrivedWhole } from './arrived.js'
 import { WRITTEN_OFF } from '../../domain/credit.js'
 
 /*
@@ -37,6 +38,7 @@ export async function refusedCorrection(
   /* Only a bill still standing has these to answer for: one already
      cancelled has given its stock and its money back. */
   if (source.docstatus !== SUBMITTED) return null
+  if (!await arrivedWhole(db, source.id)) return { ok: false, code: 'NOT_ARRIVED' }
 
   /* The return is against the original's lines. A correction does not have
      those lines, so the goods taken back would belong to nothing; the return

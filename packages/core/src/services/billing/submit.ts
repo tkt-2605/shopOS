@@ -14,7 +14,7 @@ import { assertCounterIsMine, refusedAsInvoice, refusedBelowCost, refusedOnCredi
 import { postTenders } from './tender.js'
 import { takeOffShelf } from './stock.js'
 import { postVoucherGl } from '../ledger.js'
-import { CorrectionUndone, coveredFromOriginal, issueDate, replaceOriginal, settleFromOriginal, type Replaced } from './correct.js'
+import { carrySpentPoints, CorrectionUndone, takeBackSecondReversal, coveredFromOriginal, issueDate, replaceOriginal, settleFromOriginal, type Replaced } from './correct.js'
 
 /**
  * Issues a bill: numbers it, takes the goods off the shelf and the money into
@@ -40,14 +40,16 @@ import { CorrectionUndone, coveredFromOriginal, issueDate, replaceOriginal, sett
 export async function submitBill(db: SqlDriver, input: SubmitBillInput): Promise<SubmitBillResult> {
   const now = input.now ?? new Date()
   try {
-    return await db.transaction(async (tx): Promise<SubmitBillResult> => {
-      const replaced: { value: Replaced | null } = { value: null }
-      const result = await submitIn(tx, input, now, replaced)
+    const replaced: { value: Replaced | null } = { value: null }
+    const result = await db.transaction(async (tx): Promise<SubmitBillResult> => {
+      const done = await submitIn(tx, input, now, replaced)
       /* A correction refused after its original was cancelled: thrown, so the
          cancelling is undone with it and the original stands as it was. */
-      if (!result.ok && replaced.value?.source) throw new CorrectionUndone(result)
-      return result
+      if (!done.ok && replaced.value?.source) throw new CorrectionUndone(done)
+      return done
     })
+    if (result.ok && replaced.value?.source) await takeBackSecondReversal(db, replaced.value.source.id)
+    return result
   } catch (err) {
     if (err instanceof CorrectionUndone) return err.result
     throw err
@@ -247,6 +249,7 @@ async function submitIn(
           docNo: replaced.value.source.docNo,
           applied: await settleFromOriginal(tx, replaced.value,
             { id: input.billId, customerId: bill.customerId, creditTotal }, input.actorId),
+          pointsCarried: await carrySpentPoints(tx, replaced.value.source.id, input.billId),
         }
       : null
 

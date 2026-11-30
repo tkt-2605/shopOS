@@ -97,7 +97,7 @@ describe('editing a bill', () => {
       billId: draft.billId, payments: [{ method: 'cash', amount: rupees(200) }], actorId: fx.adminId, now: JUNE_20,
     })
     if (!done.ok) throw new Error(done.code)
-    expect(done.corrected).toEqual({ docNo: sale.docNo, applied: ZERO })
+    expect(done.corrected).toEqual({ docNo: sale.docNo, applied: ZERO, pointsCarried: 0 })
 
     expect((await statusOf(sale.billId)).docstatus).toBe(CANCELLED)
     const corrected = await statusOf(draft.billId)

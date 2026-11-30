@@ -315,12 +315,11 @@ describe('credit: the khata held to itself, step by step', () => {
 })
 
 describe('known bugs, kept as minimal repros', () => {
-  it.fails('a receipt cancelled after its advance was refunded leaves the khata disagreeing with the books', async () => {
-    /* BUG: cancelPayment has no guard for an advance already handed back.
-       Pay 500 with nothing owed (advance 500), refund the 500 in cash, then
-       cancel the 500 receipt: advanceCredit clamps the -500 to 0 (paiseOrZero),
-       outstanding is 0, but the customer's ledger shows +500 owed -- money the
-       shop paid out with no bill behind it, invisible on every khata screen. */
+  it('a receipt whose advance was refunded cannot be cancelled (fixed 30 Nov)', async () => {
+    /* Was: pay 500 with nothing owed (advance 500), refund the 500 in cash,
+       then cancel the 500 receipt -- advanceCredit clamped the -500 to 0 while
+       the customer's ledger showed +500 owed, invisible on every khata screen.
+       cancelPayment now refuses with ADVANCE_REFUNDED: cancel the refund first. */
     const w = await makeWorld(1)
     const [a] = w.customers
     const p = await pay(w, a!, 50000)
@@ -328,8 +327,12 @@ describe('known bugs, kept as minimal repros', () => {
     const r = await refundAdvance(w.fx.db, { customerId: a!, amount: rupees(500), method: 'cash', actorId: w.fx.adminId, now: tick(w) })
     expect(r.ok).toBe(true)
     const c = await cancelPayment(w.fx.db, { paymentId: p.paymentId, actorId: w.fx.adminId })
-    expect(c.ok).toBe(true)
-    await invariant(w, 'cancel refunded receipt')
+    expect(c).toMatchObject({ ok: false, code: 'ADVANCE_REFUNDED', refunded: rupees(500) })
+    await invariant(w, 'refused cancel of a refunded receipt')
+    if (!r.ok) throw new Error(r.code)
+    expect((await cancelPayment(w.fx.db, { paymentId: r.paymentId, actorId: w.fx.adminId })).ok).toBe(true)
+    expect((await cancelPayment(w.fx.db, { paymentId: p.paymentId, actorId: w.fx.adminId })).ok).toBe(true)
+    await invariant(w, 'refund cancelled, then the receipt')
   })
 })
 

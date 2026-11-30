@@ -26,6 +26,25 @@ export interface Built {
 
 /** What the stock ledger says a voucher's movements were worth, signed: in is positive. */
 export async function stockValueOf(tx: SqlDriver, voucherType: string, voucherId: string): Promise<number> {
+  /* A reversal can be written by two tills that cancelled one document apart,
+     and one till's set can arrive before the cancelling that goes with it.
+     A till cancelling then held both sets and valued its books' reversal --
+     whose ids are the document's, alike on every till -- at twice the cost:
+     the main refused that row as an edit of an append-only one, and the books
+     stopped balancing (sim.syncEdits, seed 119785). Every set is worth the
+     same, so one is counted: the lowest device's, the set `stockReversals.ts`
+     keeps, chosen alike on every till whatever has arrived. */
+  if (voucherType.endsWith('_reversal')) {
+    // raw: the one set out of several, by the device that wrote it.
+    const row = await tx.get<{ v: number | null }>(
+      `SELECT COALESCE(SUM(value_change), 0) AS v FROM stock_ledger
+        WHERE voucher_type = ? AND voucher_id = ?
+          AND COALESCE(device_id, '') = (SELECT MIN(COALESCE(device_id, '')) FROM stock_ledger
+                                          WHERE voucher_type = ? AND voucher_id = ?)`,
+      [voucherType, voucherId, voucherType, voucherId],
+    )
+    return row?.v ?? 0
+  }
   const row = await tx.get<{ v: number | null }>(
     `SELECT COALESCE(SUM(value_change), 0) AS v FROM stock_ledger WHERE voucher_type = ? AND voucher_id = ?`,
     [voucherType, voucherId],

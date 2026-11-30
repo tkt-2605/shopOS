@@ -160,6 +160,8 @@ export type AmendBillRefusal =
   | { ok: false; code: 'ALREADY_CORRECTED'; docNo: string }
   /** Another correction of it is open at a counter. */
   | { ok: false; code: 'BEING_CORRECTED' }
+  /** Part of it -- its stock or its entries in the books -- has not reached this counter yet. */
+  | { ok: false; code: 'NOT_ARRIVED' }
 
 export type AmendBillResult = CreateBillResult | AmendBillRefusal
 
@@ -179,7 +181,7 @@ export type SubmitBillResult =
        * already paid on it was set against this one. Absent on a bill that
        * corrects nothing.
        */
-      corrected?: { docNo: string; applied: Money }
+      corrected?: { docNo: string; applied: Money; /** Points spent from what the original earned, now spent from what this earned. */ pointsCarried: number }
     }
   | AmendBillRefusal
   | { ok: false; code: 'INSUFFICIENT_STOCK'; shortfalls: StockShortfall[] }
@@ -225,3 +227,5 @@ export type CancelBillResult =
   | PeriodClosed
   | { ok: false; code: 'HAS_RETURNS'; returnCount: number }
   | { ok: false; code: 'HAS_PAYMENTS'; paymentCount: number }
+  /** Part of it -- its stock or its entries in the books -- has not reached this counter yet. */
+  | { ok: false; code: 'NOT_ARRIVED' }

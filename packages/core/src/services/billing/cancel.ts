@@ -15,6 +15,7 @@ import { loadBill } from './load.js'
 import type { CancelBillResult } from './types.js'
 import { requirePermission } from '../../integrity/permissions.js'
 import { reverseVoucherGl } from '../ledger.js'
+import { arrivedWhole, takeBackSecondReversal } from './arrived.js'
 
 /*
  * Undoing a submitted bill. Replacing one with a corrected copy is `amend.ts`.
@@ -32,6 +33,7 @@ export async function cancelBill(
   // A bill in a closed month is in a return that has been filed.
   const closed = await closedFor(db, bill.postingDate)
   if (closed) return closed
+  if (!await arrivedWhole(db, bill.id)) return { ok: false, code: 'NOT_ARRIVED' }
 
   const [returns] = await q(db)
     .select({ n: sql<number>`count(*)` })
@@ -53,6 +55,7 @@ export async function cancelBill(
   if ((allocations?.n ?? 0) > 0) return { ok: false, code: 'HAS_PAYMENTS', paymentCount: allocations!.n }
 
   await db.transaction((tx) => cancelBillIn(tx, { bill, reason: input.reason, actorId: input.actorId, now }))
+  await takeBackSecondReversal(db, bill.id)
 
   return { ok: true, billId: input.billId }
 }

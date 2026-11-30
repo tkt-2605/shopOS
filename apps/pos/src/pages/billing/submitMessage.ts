@@ -58,7 +58,12 @@ export function submitMessage(result: Extract<SubmitBillResult, { ok: false }>):
 
 const CORRECTION_CODES: ReadonlySet<string> = new Set([
   'PERIOD_CLOSED', 'DATE_IN_FUTURE', 'HAS_RETURNS', 'HAS_WRITE_OFF', 'ALREADY_CORRECTED', 'BEING_CORRECTED',
+  'NOT_ARRIVED',
 ])
+
+/** A bill only partly synced to this counter: said alike for an edit and a cancel. */
+export const NOT_ARRIVED_MESSAGE = 'This bill has not fully reached this counter from the others yet. '
+  + 'Sync, then try again.'
 
 /** Whether a refusal is one of the reasons a bill cannot be edited. */
 export function isCorrectionRefusal(result: { ok: false; code: string }): result is AmendBillRefusal {
@@ -82,6 +87,8 @@ export function correctionMessage(result: AmendBillRefusal): string {
       return `This bill has already been corrected, by ${result.docNo}. Edit that one instead.`
     case 'BEING_CORRECTED':
       return 'A correction of this bill is already open at a counter. Finish it there, or close that tab.'
+    case 'NOT_ARRIVED':
+      return NOT_ARRIVED_MESSAGE
   }
 }
 
