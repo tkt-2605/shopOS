@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   exportLadders, planLadderImport, applyLadderImport, businessDate, LADDER_COLUMNS, Quantity,
-  type LadderPlan, type LadderProblem, type PlannedLadder,
-} from '@shopos/core'
+  type LadderPlan, type LadderProblem, type PlannedLadder, decodeSpreadsheet } from '@shopos/core'
 import { useCore, useUser } from '../../core/CoreProvider'
 import { saveFile } from '../../core/exportFile'
 import { useConfirm } from '../../ui/useConfirm'
@@ -61,7 +60,7 @@ export function LadderFile({ canWrite, onDone }: { canWrite: boolean; onDone: ()
     setSaid(null)
     setFileName(file.name)
     try {
-      setPlan(await planLadderImport(db, await file.text()))
+      setPlan(await planLadderImport(db, decodeSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That file could not be read.')
     }

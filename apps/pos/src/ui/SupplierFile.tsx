@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   businessDate, planSupplierImport, applySupplierImport, exportSuppliers, type SupplierPlan,
-  type SupplierRowProblem,
-} from '@shopos/core'
+  type SupplierRowProblem, decodeSpreadsheet } from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
 import { saveFile } from '../core/exportFile'
 import { Modal, Alert, Empty } from './components'
@@ -47,7 +46,7 @@ export function SupplierFile({ onDone }: { onDone: () => void | Promise<void> })
     setSaid(null)
     setFileName(file.name)
     try {
-      setPlan(await planSupplierImport(db, await file.text()))
+      setPlan(await planSupplierImport(db, decodeSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That file could not be read.')
     }

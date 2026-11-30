@@ -17,6 +17,17 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.8.2': {
+    title: 'Edit a bill, and a safe copy of your backup with ShopOS support',
+    points: [
+      'Bills, open a bill, Edit bill (administrators only): it opens at the counter with the same items, prices, customer, notes and date, and anything can be changed, the date too. The old bill stays as it is until the corrected one is paid; then it is cancelled and the new one, with its own number, takes its place. Money already paid on it is set against the new bill.',
+      'Each day’s backup is emailed, locked, to ShopOS support, so the shop’s books can be given back if this computer is lost. Settings, Backups: switch it off there if you do not want it.',
+      'Names with ½, curly quotes or odd symbols, from a spreadsheet or typed, are saved as plain text (1/2), so the receipt printer prints them. Spreadsheets saved from Excel are read correctly.',
+      'Pages such as Items, Pricing and Stock use the full width of a large screen. The History page no longer shows empty rows beside each change.',
+      'Fixed: a cancelled cash payment or refund now comes off the drawer’s count; the statement after a return on a part-credit bill; write-offs larger than what is owed; one item on two lines selling past the stock limit; and the till starting twice at sign-in.',
+      'Tills on 0.8.1, 0.8.0 and 0.7.0 keep syncing with this version while you update them one by one.',
+    ],
+  },
   '0.8.1': {
     title: 'Ticked bills on one long bill, or all their invoices in one print',
     points: [

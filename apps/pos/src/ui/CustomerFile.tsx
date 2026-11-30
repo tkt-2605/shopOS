@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   businessDate, planCustomerImport, applyCustomerImport, exportCustomers, recordOpeningBalance,
-  type CustomerPlan, type CustomerRowProblem,
-} from '@shopos/core'
+  type CustomerPlan, type CustomerRowProblem, decodeSpreadsheet } from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
 import { saveFile } from '../core/exportFile'
 import { Modal, Alert, Empty } from './components'
@@ -51,7 +50,7 @@ export function CustomerFile({ onDone }: { onDone: () => void | Promise<void> })
     setSaid(null)
     setFileName(file.name)
     try {
-      setPlan(await planCustomerImport(db, await file.text()))
+      setPlan(await planCustomerImport(db, decodeSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That file could not be read.')
     }

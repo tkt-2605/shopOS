@@ -129,7 +129,7 @@ export function ItemPage({ item, tab: startTab, highlightId, categories, ladders
   const margin = cost && beforeTax > 0 ? Math.round(((beforeTax - cost.unitCost) / beforeTax) * 100) : null
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1080 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {confirmUi}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <button className="btn ghost sm" type="button" onClick={() => void leave(onBack)}>&larr; Inventory</button>

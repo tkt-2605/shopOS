@@ -112,7 +112,7 @@ export default function Staff() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 980 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {error && <Alert>{error}</Alert>}
       {notice && <Alert kind="ok">{notice}</Alert>}
 

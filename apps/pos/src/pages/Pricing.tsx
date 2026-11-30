@@ -43,7 +43,7 @@ export default function Pricing() {
   const reload = () => setVersion((v) => v + 1)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 1000 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ border: '1px solid var(--rule-strong)', background: 'var(--surface)', padding: '12px 15px', fontSize: 13, lineHeight: 1.55 }}>
         <strong>Prices that differ from an item’s normal price.</strong>{' '}
         An item’s normal price, and its cheaper-by-the-quantity breaks, are set on the item in Inventory.

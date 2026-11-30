@@ -346,7 +346,7 @@ function NewEntry({ open, onSaved }: {
   })
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 900 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {scanChoice.dialog}
       {confirmUi}
       {error && <Alert>{error}</Alert>}

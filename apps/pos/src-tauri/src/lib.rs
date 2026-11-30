@@ -32,6 +32,7 @@ mod sync_client;
 mod sync_server;
 mod tunnel;
 mod updater;
+mod vendor_backup;
 mod version;
 mod web_server;
 
@@ -107,6 +108,15 @@ pub fn run() {
             match instance::hold(&dir, instance::RESTART_GRACE) {
                 Ok(held) => {
                     app.manage(instance::Instance(held));
+                    instance::watch(app.handle().clone(), dir.clone());
+                    autostart::tidy(app.handle());
+                }
+                /* Another copy has this shop open: ask it to come to the front
+                   and leave, rather than put up a second window saying so. */
+                Err(message) if message == instance::ALREADY_OPEN => {
+                    log::write("info", "startup", "already open: showing the window that is, and closing this copy");
+                    instance::ask_to_show(&dir);
+                    std::process::exit(0);
                 }
                 Err(message) => {
                     log::write("warn", "startup", &message);
@@ -236,6 +246,8 @@ pub fn run() {
             report_out::report_health_daily,
             invoice_mail::bill_mail_ready,
             invoice_mail::bill_mail,
+            vendor_backup::backup_vendor_ready,
+            vendor_backup::backup_to_vendor,
             portal_out::switches_fetch,
             health::health_send,
             backup::backup_list,

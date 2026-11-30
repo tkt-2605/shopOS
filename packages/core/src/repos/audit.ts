@@ -86,6 +86,10 @@ const ACTOR_NAME = sql<string | null>`COALESCE(${schema.users.fullName}, ${schem
 export async function listAuditEntries(db: SqlDriver, filter: AuditFilter = {}): Promise<AuditEntry[]> {
   const where: SQL[] = []
 
+  /* Updates that recorded no change: written before `writeAudit` stopped
+     writing them, one or two beside every item saved. Nothing to show. */
+  where.push(sql`NOT (${schema.auditLog.action} = 'update' AND ${schema.auditLog.diff} IS NULL
+    AND ${schema.auditLog.docstatusTo} IS ${schema.auditLog.docstatusFrom})`)
   if (filter.entity) where.push(eq(schema.auditLog.entity, filter.entity))
   if (filter.action) where.push(eq(schema.auditLog.action, filter.action))
   if (filter.actorId) where.push(eq(schema.auditLog.actorId, filter.actorId))

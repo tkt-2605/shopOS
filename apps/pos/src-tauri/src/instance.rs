@@ -27,6 +27,13 @@ use std::time::{Duration, Instant};
 
 const LOCK_FILE: &str = "shopos.lock";
 
+/// Left by a second copy for the first to find: "show your window".
+const WAKE_FILE: &str = "shopos.wake";
+
+/// What `hold` says when another copy has the folder.
+pub const ALREADY_OPEN: &str = "ShopOS is already open for this shop on this machine. Use the window \
+                                that is already open, or close it and start ShopOS again.";
+
 /// How long a new copy waits for an old one to finish exiting.
 pub const RESTART_GRACE: Duration = Duration::from_secs(5);
 
@@ -48,13 +55,7 @@ pub fn hold(dir: &Path, wait: Duration) -> Result<Held, String> {
             Err(e) if is_held_elsewhere(&e) && started.elapsed() < wait => {
                 std::thread::sleep(Duration::from_millis(100));
             }
-            Err(e) if is_held_elsewhere(&e) => {
-                return Err(
-                    "ShopOS is already open for this shop on this machine. Use the window \
-                     that is already open, or close it and start ShopOS again."
-                        .into(),
-                )
-            }
+            Err(e) if is_held_elsewhere(&e) => return Err(ALREADY_OPEN.into()),
             Err(e) => return Err(format!("Could not open {}: {e}", path.display())),
         }
     }
@@ -85,6 +86,34 @@ fn open_exclusive(path: &Path) -> std::io::Result<std::fs::File> {
         .create(true)
         .truncate(false)
         .open(path)
+}
+
+/// Asks the copy that holds the folder to bring its window forward. A till
+/// started twice -- by Windows at sign-in from two places, or a double-click
+/// on a slow machine -- used to put a second window up saying "already open",
+/// which reads as the till starting twice. The second copy now leaves this
+/// and goes, and the first shows itself.
+pub fn ask_to_show(dir: &Path) {
+    let _ = std::fs::write(dir.join(WAKE_FILE), b"show");
+}
+
+/// In the copy that holds the folder: watches for `ask_to_show` and brings the
+/// main window to the front when it comes. A file looked at twice a second,
+/// because it needs no crate and the folder is this copy's own.
+pub fn watch(app: tauri::AppHandle, dir: std::path::PathBuf) {
+    use tauri::Manager;
+    let wake = dir.join(WAKE_FILE);
+    let _ = std::fs::remove_file(&wake);
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(500));
+        if std::fs::remove_file(&wake).is_ok() {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+    });
 }
 
 fn is_held_elsewhere(e: &std::io::Error) -> bool {

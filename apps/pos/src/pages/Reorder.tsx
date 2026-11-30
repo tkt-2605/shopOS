@@ -67,7 +67,7 @@ export default function Reorder() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 1040 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {notice && <Alert kind="ok">{notice}</Alert>}
 
       <Card

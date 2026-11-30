@@ -38,6 +38,13 @@ export type FieldDiff = Record<string, { from: SqlValue; to: SqlValue }>
  */
 export async function writeAudit(tx: SqlDriver, ctx: AuditContext, record: AuditRecord): Promise<void> {
   const diff = diffFields(record.before ?? null, record.after ?? null)
+  /* An update that changed nothing is not history. Saving an item runs its
+     details, barcodes, sale units and group each as a step of its own, and
+     each wrote an update whether or not it moved anything -- so every save
+     put two or three rows on the history page with the same time and
+     nothing in them beside the one that said what changed. */
+  if (record.action === 'update' && diff === null
+      && (record.docstatusTo ?? null) === (record.docstatusFrom ?? null)) return
   const at = (ctx.now ?? defaultNow)()
 
   await tx.execute(

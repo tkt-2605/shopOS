@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   planImport, applyImport, exportCatalogue, businessDate, mayAllowBelowCost, IMPORT_COLUMNS,
-  type ImportPlan, type RowProblem,
-} from '@shopos/core'
+  type ImportPlan, type RowProblem, decodeSpreadsheet } from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
 import { saveFile } from '../core/exportFile'
 import { Modal, Alert, Empty, Rupees } from './components'
@@ -75,7 +74,7 @@ export function CatalogueFile({ onDone }: { onDone: () => void | Promise<void> }
          database until `apply`. */
       setAllowBelow(false)
       setMayAllow(await mayAllowBelowCost(db, user.id))
-      setPlan(await planImport(db, await file.text()))
+      setPlan(await planImport(db, decodeSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That file could not be read.')
     }

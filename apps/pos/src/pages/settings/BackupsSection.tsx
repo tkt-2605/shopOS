@@ -17,6 +17,7 @@ import { Card, Field, Alert } from '../../ui/components'
 import { FreeGhostClaims } from '../../ui/FreeGhostClaims'
 import { RestorePanel } from '../../ui/RestorePanel'
 import { Intro, whenWas } from './parts'
+import { VendorBackupCard } from './VendorBackupCard'
 
 /** What `inspectBackup` can come back with: a reading, or a reason it could not take one. */
 type CheckResult = RestoreCheck | { failed: string }
@@ -275,6 +276,8 @@ export function BackupsSection() {
           </table>
         </div>
       </Card>
+
+      <VendorBackupCard />
 
       <Card title="Keep a copy somewhere else">
         <Field

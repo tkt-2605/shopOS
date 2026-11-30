@@ -142,3 +142,23 @@ describe('finding one change among thousands', () => {
     expect(ids.size).toBe(first.length + second.length)
   })
 })
+
+describe('an update that changed nothing', () => {
+  it('is not written to the history, so one save is one row', async () => {
+    const { writeAudit } = await import('../src/integrity/audit.js')
+    const p = await makeProduct(fx.db, { baseRate: rupees(100) })
+    const count = async () => (await fx.db.query<{ n: number }>(
+      `SELECT count(*) AS n FROM audit_log WHERE entity = 'products' AND entity_id = ? AND action = 'update'`, [p]))[0]!.n
+
+    await writeAudit(fx.db, { actorId: fx.adminId }, {
+      entity: 'products', entityId: p, action: 'update', before: { units: 'piece' }, after: { units: 'piece' },
+    })
+    await writeAudit(fx.db, { actorId: fx.adminId }, { entity: 'products', entityId: p, action: 'update' })
+    expect(await count()).toBe(0)
+
+    await writeAudit(fx.db, { actorId: fx.adminId }, {
+      entity: 'products', entityId: p, action: 'update', before: { units: 'piece' }, after: { units: 'piece, box' },
+    })
+    expect(await count()).toBe(1)
+  })
+})

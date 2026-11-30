@@ -189,7 +189,7 @@ export default function StockCount() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 1000 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {confirmUi}
       {error && <Alert>{error}</Alert>}
 

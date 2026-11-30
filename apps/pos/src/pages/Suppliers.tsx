@@ -165,7 +165,7 @@ export default function Suppliers() {
 
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 980 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {confirmUi}
       {error && <Alert>{error}</Alert>}
       {notice && <Alert kind="ok">{notice}</Alert>}

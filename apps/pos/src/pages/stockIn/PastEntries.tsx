@@ -90,7 +90,7 @@ export function PastEntries({ onEdit }: { onEdit?: (entryId: string) => void } =
   const total = rows.reduce((sum, r) => sum + r.value, 0)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1000 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Card>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
           <DateRangePicker value={range} onChange={setRange} />

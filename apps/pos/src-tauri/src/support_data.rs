@@ -185,7 +185,7 @@ fn read_meta(app: &tauri::AppHandle, id: &str) -> Result<Meta, String> {
     serde_json::from_slice(&raw).map_err(|e| e.to_string())
 }
 
-fn vendor_key() -> Result<[u8; 32], String> {
+pub(crate) fn vendor_key() -> Result<[u8; 32], String> {
     use base64::Engine;
     let raw = BUILT_KEY.map(str::trim).filter(|k| !k.is_empty()).ok_or(
         "This copy of ShopOS has no support key, so it cannot send data safely. \
@@ -250,7 +250,7 @@ pub fn scrub(path: &Path, anonymise: bool) -> Result<u64, String> {
     Ok(hidden)
 }
 
-fn payload(manifest: &serde_json::Value, db: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn payload(manifest: &serde_json::Value, db: &[u8]) -> Result<Vec<u8>, String> {
     let manifest = serde_json::to_vec(manifest).map_err(|e| e.to_string())?;
     let mut out = Vec::with_capacity(db.len() / 3 + manifest.len() + 8);
     out.extend_from_slice(PAYLOAD_MAGIC);
@@ -421,6 +421,44 @@ mod tests {
         let k = agreement::EphemeralPrivateKey::generate(&agreement::X25519, &rand::SystemRandom::new()).unwrap();
         let p: [u8; 32] = k.compute_public_key().unwrap().as_ref().try_into().unwrap();
         (k, p)
+    }
+
+    /// A shop's daily backup sealed for the vendor (`vendor_backup.rs`) opens
+    /// with the vendor's key into the manifest and the very database the
+    /// backup held -- the same file `tools/support/open.ts` reads.
+    #[test]
+    fn a_backup_sealed_for_the_vendor_opens_to_its_database() {
+        use std::io::Read;
+        let dir = std::env::temp_dir().join(format!("shopos-vendor-backup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let real = dir.join("real.db");
+        {
+            let c = Connection::open(&real).unwrap();
+            c.execute_batch("PRAGMA user_version = 88; CREATE TABLE bills (id TEXT); INSERT INTO bills VALUES ('a'), ('b');").unwrap();
+        }
+        let db_bytes = std::fs::read(&real).unwrap();
+        let zip_path = dir.join("shop-2026-12-01-1100.zip");
+        {
+            let mut zip = zip::ZipWriter::new(std::fs::File::create(&zip_path).unwrap());
+            zip.start_file(crate::archive::DB_ENTRY, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(&db_bytes).unwrap();
+            zip.finish().unwrap();
+        }
+        let (key, public) = vendor();
+        let manifest = json!({ "format": 1, "kind": "backup", "backup": "shop-2026-12-01-1100.zip" });
+        let sealed = crate::vendor_backup::seal_backup(&zip_path, &dir.join("work"), &public, &manifest).unwrap();
+        let plain = open(&sealed, key, &public).unwrap();
+
+        assert_eq!(&plain[..4], PAYLOAD_MAGIC);
+        let len = u32::from_be_bytes(plain[4..8].try_into().unwrap()) as usize;
+        let read: serde_json::Value = serde_json::from_slice(&plain[8..8 + len]).unwrap();
+        assert_eq!(read["kind"], "backup");
+        let mut db = Vec::new();
+        flate2::read::GzDecoder::new(&plain[8 + len..]).read_to_end(&mut db).unwrap();
+        assert_eq!(db, db_bytes);
+        assert!(std::fs::read_dir(dir.join("work")).unwrap().next().is_none(), "the extracted copy is not left behind");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

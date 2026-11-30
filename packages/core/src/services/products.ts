@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm'
+import { plainText } from '../domain/plainText.js'
 import type { SqlDriver, SqlValue } from '../db/driver.js'
 import { q, schema } from '../db/q.js'
 import { writeAudit, type AuditContext } from '../integrity/audit.js'
@@ -164,7 +165,8 @@ export async function saveProductDetails(
   input: ProductDetails,
 ): Promise<SaveProductResult> {
   await requirePermission(db, ctx.actorId, 'product', 'write')
-  const name = input.name.trim()
+  // As plain characters: see `plainText` on Excel's ½ and the receipt printer.
+  const name = plainText(input.name)
   if (name === '') return { ok: false, code: 'NO_NAME' }
   if (!Number.isInteger(input.baseRate) || input.baseRate < 0) return { ok: false, code: 'BAD_RATE' }
   if (input.mrp !== null && (!Number.isInteger(input.mrp) || input.mrp < 0)) return { ok: false, code: 'BAD_MRP' }
@@ -186,7 +188,7 @@ export async function saveProductDetails(
   const now = ctx.now?.() ?? new Date().toISOString()
   const fields = {
     name,
-    brand: input.brand?.trim() || null,
+    brand: input.brand ? plainText(input.brand) || null : null,
     hsnCode: input.hsnCode?.trim() || null,
     taxRateBp: input.taxRateBp,
     ...(input.cessRateBp !== undefined ? { cessRateBp: input.cessRateBp } : {}),

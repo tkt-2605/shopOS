@@ -1,3 +1,4 @@
+import { plainText } from '../domain/plainText.js'
 import { eq, and, isNull, isNotNull, asc, sql, count } from 'drizzle-orm'
 import type { SqlDriver } from '../db/driver.js'
 import { q, schema } from '../db/q.js'
@@ -69,7 +70,7 @@ export async function addVersions(
   await requirePermission(db, ctx.actorId, 'product', 'write')
   const labels: string[] = []
   for (const raw of input.labels) {
-    const label = raw.trim()
+    const label = plainText(raw)
     if (label !== '' && !labels.some((l) => l.toLowerCase() === label.toLowerCase())) labels.push(label)
   }
   if (labels.length === 0) return { ok: false, code: 'NO_LABELS' }
@@ -271,8 +272,8 @@ export async function editVersion(
   const after: Record<string, string | number | null> = {}
   const set: Partial<{ variantLabel: string; name: string; baseRate: Money; isActive: number }> = {}
 
-  if (input.label !== undefined && input.label.trim() !== self.label) {
-    const label = input.label.trim()
+  if (input.label !== undefined && plainText(input.label) !== self.label) {
+    const label = plainText(input.label)
     if (label === '') return { ok: false, code: 'NO_LABEL' }
     const siblings = await versionRows(db, self.parent)
     if (siblings.some((v) => v.id !== input.productId && (v.variantLabel ?? '').toLowerCase() === label.toLowerCase())) {

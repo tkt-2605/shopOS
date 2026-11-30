@@ -9,8 +9,10 @@
 ///
 /// The Startup-folder shortcut `tools/windows/setup-ports.ps1 -StartTill`
 /// makes counts as on too, and switching off removes it as well, so the screen
-/// and what happens at sign-in never disagree. The instance guard keeps a till
-/// started twice to one copy (`instance.rs`).
+/// and what happens at sign-in never disagree. With both there the till
+/// started twice at every sign-in, so `tidy` keeps the registry value and
+/// drops the shortcut; and a copy started while one is open brings that one's
+/// window forward and leaves (`instance.rs`).
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -42,6 +44,7 @@ pub fn autostart_set(app: tauri::AppHandle, on: bool) -> Result<bool, String> {
         let exe = std::env::current_exe().map_err(|e| format!("Could not find this till's program: {e}"))?;
         reg(&["add", RUN_KEY, "/v", &name, "/t", "REG_SZ", "/d", &format!("\"{}\"", exe.display()), "/f"])
             .ok_or("Windows did not let the till be added to sign-in.")?;
+        remove_shortcut_to(&exe.display().to_string().to_lowercase());
     } else {
         let _ = reg(&["delete", RUN_KEY, "/v", &name, "/f"]);
         let exe = std::env::current_exe().ok().map(|p| p.display().to_string().to_lowercase()).unwrap_or_default();
@@ -54,6 +57,28 @@ pub fn autostart_set(app: tauri::AppHandle, on: bool) -> Result<bool, String> {
     let now = autostart_get(app.clone());
     crate::log::write("info", "app", &format!("start with Windows: {}", if now { "on" } else { "off" }));
     Ok(now)
+}
+
+/// One way in at sign-in, not two. The setup script's Startup shortcut and the
+/// screen's switch each started this till, so with both it started twice.
+/// When the switch is on, the shortcut to this exe is the spare and goes.
+pub fn tidy(app: &tauri::AppHandle) {
+    let exe = std::env::current_exe().ok().map(|p| p.display().to_string().to_lowercase()).unwrap_or_default();
+    let in_run = reg(&["query", RUN_KEY, "/v", &value_name(app)])
+        .map(|out| out.to_lowercase().contains(&exe))
+        .unwrap_or(false);
+    if in_run && shortcut_points_here(&exe) {
+        remove_shortcut_to(&exe);
+        crate::log::write("info", "app", "start with Windows: removed the spare Startup shortcut");
+    }
+}
+
+fn remove_shortcut_to(exe: &str) {
+    if shortcut_points_here(exe) {
+        if let Some(link) = shortcut() {
+            let _ = std::fs::remove_file(link);
+        }
+    }
 }
 
 /// The setup script's shortcut, if it starts this very exe. A .lnk keeps its

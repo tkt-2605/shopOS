@@ -3,6 +3,7 @@ import { deviceSetting, setDeviceSetting } from './device'
 import { logEvent } from './log'
 import { appVersion } from './version'
 import { FOLDER_SETTING, recordCopyRun } from './backupFolder'
+import { sendBackupToVendor } from './vendorBackup'
 import {
   Backup, attachmentsToCarry, CARRY_WINDOW_DAYS,
   type BackupFile, type BackupEntry, type BackupSchedule, type SqlDriver,
@@ -237,6 +238,8 @@ export async function takeBackupNow(
   await takeBackup(name, now, carry)
 
   if (deviceSetting(FOLDER_SETTING)) void recordCopyRun(name, now)
+  // A sealed copy to support, once a day, if the shop has it on (`vendorBackup.ts`).
+  void sendBackupToVendor(db, name, now)
   const command = deviceSetting(HOOK_SETTING)?.trim()
   if (command) void recordHookRun(command, name)
 

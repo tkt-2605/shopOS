@@ -424,6 +424,47 @@ pub(crate) fn queue_invoice(
     }
 }
 
+/// A shop's sealed backup on its way to the vendor (`vendor_backup.rs`).
+pub(crate) const VENDOR_BACKUP: &str = "backup";
+
+/// Queues a sealed backup for the vendor's address, from the shop's own mail
+/// login, and tries it at once. Only the newest waits: an older backup still
+/// queued when a newer one comes is dropped, since the newer holds everything
+/// it did.
+pub(crate) fn queue_vendor_backup(
+    app: &tauri::AppHandle,
+    subject: &str,
+    body: &str,
+    attach_name: &str,
+    sealed: &[u8],
+) -> Result<String, String> {
+    let to = recipients(BUILT_REPORTS_TO.unwrap_or(""))?;
+    if to.is_empty() {
+        return Err("This copy of ShopOS has no address to send backups to.".into());
+    }
+    let attach_name = clean(attach_name, "sod")?;
+    let subject: String = subject.chars().filter(|c| !c.is_control()).take(200).collect();
+    let outbox = outbox_dir(app)?;
+    for old in waiting(&outbox).into_iter().filter(|i| i.ends_with(&format!("-{VENDOR_BACKUP}"))) {
+        let _ = std::fs::remove_file(outbox.join(format!("{old}.json")));
+        let _ = std::fs::remove_file(outbox.join(format!("{old}.zip")));
+    }
+    let id = format!("{}-{VENDOR_BACKUP}", stamp());
+    let queued = Queued { channel: VENDOR_BACKUP.into(), to, subject, body: body.to_string(), attach_name };
+    files::write_durably(&outbox.join(format!("{id}.zip")), sealed)?;
+    files::write_durably(&outbox.join(format!("{id}.json")), &serde_json::to_vec(&queued).map_err(|e| e.to_string())?)?;
+
+    let state = flush(&outbox, &Settings::all(app));
+    if outbox.join(format!("{id}.json")).exists() {
+        Ok(match state.errors.get(VENDOR_BACKUP) {
+            Some(e) => format!("queued: {e}"),
+            None => "queued".into(),
+        })
+    } else {
+        Ok("sent".into())
+    }
+}
+
 /// Tries whatever is waiting. Called on a timer, and again by the person.
 #[tauri::command(async)]
 pub fn report_outbox(app: tauri::AppHandle) -> Result<OutboxState, String> {
@@ -588,7 +629,7 @@ fn flush(outbox: &Path, settings: &Settings) -> Flushed {
                 let _ = std::fs::remove_file(outbox.join(format!("{id}.zip")));
                 continue;
             }
-            INVOICE => match &settings.sender {
+            INVOICE | VENDOR_BACKUP => match &settings.sender {
                 Some(m) => send_mail(outbox, &id, &queued, m),
                 None => continue,
             },
@@ -699,7 +740,7 @@ pub fn report_health_daily() -> bool {
 }
 
 /// Whether this build copies the reports to the vendor by mail.
-fn vendor_addressed() -> bool {
+pub(crate) fn vendor_addressed() -> bool {
     recipients(BUILT_REPORTS_TO.unwrap_or("")).is_ok_and(|to| !to.is_empty())
 }
 

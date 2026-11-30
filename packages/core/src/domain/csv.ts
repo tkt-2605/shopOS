@@ -1,3 +1,5 @@
+import { plainText } from './plainText.js'
+
 /**
  * Reading and writing CSV, for a file a shopkeeper made in Excel.
  *
@@ -87,7 +89,10 @@ export function parseCsv(text: string): string[][] {
     rows.push(row)
   }
 
-  return rows
+  /* Every cell as plain text: Excel's "½" for a typed 1/2, curly quotes and
+     odd spaces would otherwise go into item names as characters a receipt
+     printer cannot print (`plainText.ts`). */
+  return rows.map((r) => r.map(plainText))
 }
 
 /**
