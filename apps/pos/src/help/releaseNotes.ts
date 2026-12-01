@@ -21,6 +21,10 @@ export const RELEASE_NOTES: Record<string, ReleaseNote> = {
     title: 'Card/NEFT on the payment screen',
     points: [
       'Taking payment: the Card button now reads Card/NEFT, so a bank transfer has an obvious place to be recorded. Split payment says the same. Nothing about how payments are saved or counted has changed.',
+      'Editing a bill paid partly with loyalty points no longer gives the customer back points they had already spent.',
+      'Several counters: when one counter cancels another counter’s bill while that counter keeps selling, both drawers now agree once they sync. Before, each kept only its own entries.',
+      'If two counters cancel or edit the same bill while they cannot reach each other, the Problems page now says the money was handed back twice, and by how much.',
+      'A bill that has not fully reached a counter from the others cannot be cancelled or edited there until it has: the counter says to sync first.',
       'Tills on 0.8.2, 0.8.1, 0.8.0 and 0.7.0 keep syncing with this version while you update them one by one.',
     ],
   },
