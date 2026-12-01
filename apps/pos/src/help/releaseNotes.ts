@@ -17,6 +17,13 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.8.3': {
+    title: 'Card/NEFT on the payment screen',
+    points: [
+      'Taking payment: the Card button now reads Card/NEFT, so a bank transfer has an obvious place to be recorded. Split payment says the same. Nothing about how payments are saved or counted has changed.',
+      'Tills on 0.8.2, 0.8.1, 0.8.0 and 0.7.0 keep syncing with this version while you update them one by one.',
+    ],
+  },
   '0.8.2': {
     title: 'Edit a bill, and a safe copy of your backup with ShopOS support',
     points: [
