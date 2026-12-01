@@ -5,7 +5,7 @@ import type { Tender, TenderLine } from './PaymentDialog'
 const ROWS: { id: Tender; label: string }[] = [
   { id: 'cash', label: 'Cash' },
   { id: 'upi', label: 'UPI' },
-  { id: 'card', label: 'Card' },
+  { id: 'card', label: 'Card/NEFT' },
   { id: 'credit', label: 'Credit' },
 ]
 

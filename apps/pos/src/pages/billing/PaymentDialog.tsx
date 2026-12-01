@@ -196,7 +196,7 @@ export function PaymentDialog({
             {change !== null && change > 0 ? `Cash — give ${Money.formatWithSymbol(change)} back` : 'Cash'}
           </button>
           <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('upi')}>UPI</button>
-          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('card')}>Card</button>
+          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('card')}>Card/NEFT</button>
           <button
             className="btn lg"
             disabled={blockedOnShort || busy || !customer}
@@ -206,7 +206,7 @@ export function PaymentDialog({
           </button>
           <button className="btn" style={{ gridColumn: '1 / -1' }} disabled={blockedOnShort || busy}
             onClick={() => setSplitting(true)}>
-            Split — part cash, part UPI, card or credit
+            Split — part cash, part UPI, card/NEFT or credit
           </button>
         </div>
       )}
