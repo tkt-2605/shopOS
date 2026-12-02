@@ -17,6 +17,16 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.8.4': {
+    title: 'Bill from the keyboard, and print only when asked',
+    points: [
+      'Billing without the mouse: F2 chooses the customer and F12 takes payment. On the payment screen Enter is cash, F6 UPI, F7 Card/NEFT, F8 credit and F9 split. When the bill is done, P prints it and Enter starts the next one. Each button shows its key.',
+      'Settings, Printer: switch off “Print each bill as soon as it is paid” and bills are saved without printing. Press P or Print bill when the customer wants a receipt. Each counter chooses for itself.',
+      'Items: a barcode scanned into the search box opens that item straight away, and typing in the box is quick again.',
+      'A till started a second time at sign-in no longer flashes an empty window before closing.',
+      'Tills on 0.8.3, 0.8.2, 0.8.1, 0.8.0 and 0.7.0 keep syncing with this version while you update them one by one.',
+    ],
+  },
   '0.8.3': {
     title: 'Card/NEFT on the payment screen',
     points: [
