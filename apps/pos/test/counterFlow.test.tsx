@@ -298,8 +298,49 @@ describe('printing when a bill is paid', () => {
     expect(screen.getByText(/Saved without printing/)).toBeTruthy()
     expect(printing.bills).toEqual([])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Print bill' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Print bill/ }))
     await waitFor(() => expect(printing.bills).toEqual([billId]))
     expect(window).toBeTruthy()
+  })
+})
+
+describe('a bill taken from the keyboard alone', () => {
+  it('F2 for the customer, F12 to pay, F6 for UPI, P to print, and Enter is the next bill', async () => {
+    printing.onSave = false
+    render(<Billing />)
+    await scan('A4')
+
+    fireEvent.keyDown(window, { key: 'F2' })
+    expect(await screen.findByText('Choose a customer')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByText('Choose a customer')).toBeNull())
+
+    fireEvent.keyDown(window, { key: 'F12' })
+    await screen.findByText(/^Take payment —/)
+    fireEvent.keyDown(window, { key: 'F6' })
+
+    let billId = ''
+    await waitFor(async () => {
+      const row = await db.get<{ id: string; method: string }>(
+        `SELECT b.id, p.method FROM bills b JOIN bill_payments p ON p.bill_id = b.id WHERE b.docstatus = 1`)
+      expect(row?.method).toBe('upi')
+      billId = row!.id
+    })
+    await screen.findByText('Bill complete')
+    expect(document.activeElement?.textContent).toMatch(/^New bill/)
+
+    fireEvent.keyDown(window, { key: 'p' })
+    await waitFor(() => expect(printing.bills).toEqual([billId]))
+  })
+
+  it('leaves F8 doing nothing for a walk-in, as the Credit button is greyed out', async () => {
+    render(<Billing />)
+    await scan('A4')
+    fireEvent.keyDown(window, { key: 'F12' })
+    await screen.findByText(/^Take payment —/)
+    fireEvent.keyDown(window, { key: 'F8' })
+    await new Promise((r) => setTimeout(r, 100))
+    expect(await db.get(`SELECT id FROM bills WHERE docstatus = 1`)).toBeUndefined()
+    expect(screen.getByText(/^Take payment —/)).toBeTruthy()
   })
 })

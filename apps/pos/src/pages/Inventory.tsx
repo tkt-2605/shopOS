@@ -14,6 +14,7 @@ import { CatalogueFile } from '../ui/CatalogueFile'
 import { costOn } from './inventory/prices'
 import { GstSwitch, useGstMode, COST_ENTRY } from '../ui/GstSwitch'
 import { useCostHints } from './inventory/useCostHints'
+import { ItemSearch } from './inventory/ItemSearch'
 import { costNote } from '../ui/costNote'
 import { ExpiringCard } from './inventory/Batches'
 import { ItemPage, type ItemTab } from './inventory/ItemPage'
@@ -72,10 +73,8 @@ export default function Inventory() {
     setTotals(sums)
   }, [db, term, browsing, retiredOnly])
 
-  useEffect(() => {
-    const id = setTimeout(() => void refresh(), term === '' ? 0 : 140)
-    return () => clearTimeout(id)
-  }, [refresh, term, browsing, retiredOnly])
+  // The box waits for a pause in typing itself (`ItemSearch`), so a term arrives here ready to search.
+  useEffect(() => { void refresh() }, [refresh])
   // And again when the other till changes a product or a price.
   useShopChanged(refresh)
 
@@ -99,6 +98,13 @@ export default function Inventory() {
       if (family) return setPage({ item: family, tab: 'variants', highlightId: p.id })
     }
     setPage({ item: p, tab, highlightId: null })
+  }
+
+  /** Enter in the search box, as a scanner sends it: one item found is opened. */
+  async function openOnlyMatch(typed: string) {
+    if (typed === '') return
+    const found = (await searchProducts(db, { term: typed, limit: 2, includeInactive: true }))
+    if (found.length === 1) await openItem(found[0]!)
   }
 
   async function made(productId: string, withVariants: boolean) {
@@ -252,8 +258,7 @@ export default function Inventory() {
 
       <div className="toolbar">
         <div className="toolbar-group">
-        <input className="input search" placeholder="Search products"
-          value={term} onChange={(e) => setTerm(e.target.value)} id="product-search" />
+        <ItemSearch onSearch={setTerm} onEnter={(typed) => void openOnlyMatch(typed)} />
         <select className="input" style={{ maxWidth: 140 }} value={retiredOnly ? 'retired' : 'live'}
           onChange={(e) => { setRetiredOnly(e.target.value === 'retired'); setChosen(new Set()) }} aria-label="In use or out of use">
           <option value="live">In use</option>

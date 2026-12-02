@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useCore } from '../../core/CoreProvider'
 import { printBill, printsOnSave } from '../../core/print'
 import { previewBillSheet } from '../../core/printHtml'
@@ -29,14 +29,19 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
   /* Read once, when the bill is done: whether the receipt already went to the
      printer decides whether this button prints it or prints it again. */
   const [byHand] = useState(() => !printsOnSave())
+  // Enter on the window starts the next bill: the button it lands on.
+  const next = useRef<HTMLButtonElement>(null)
+  const print = () => { void printBill(db, done.billId).then((r) => onPrintMsg(r.ok ? null : r.message)) }
   return (
     <Modal
       title="Bill complete"
       onClose={onClose}
+      initialFocus={next}
+      keys={[{ key: 'p', run: print }]}
       footer={<>
-        <button className="btn" onClick={() => {
-          void printBill(db, done.billId).then((r) => onPrintMsg(r.ok ? null : r.message))
-        }}>{byHand ? 'Print bill' : 'Print again'}</button>
+        <button className="btn" onClick={print}>
+          {byHand ? 'Print bill' : 'Print again'} <span className="key-hint">P</span>
+        </button>
         {/* Over this dialog, with the counter untouched behind both. */}
         <button className="btn" onClick={() => {
           void previewBillSheet(db, done.billId).then((r) => {
@@ -45,7 +50,7 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
             onSheet({ html: r.html, docNo: r.docNo })
           })
         }}>A4 preview</button>
-        <button className="btn primary" onClick={onNewBill}>New bill</button>
+        <button ref={next} className="btn primary" onClick={onNewBill}>New bill <span className="key-hint">Enter</span></button>
       </>}
     >
       <div style={{ fontSize: 15 }}>
@@ -62,7 +67,7 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
         </Alert>
       )}
       {done.points > 0 && <Alert kind="ok">{done.points} loyalty points earned</Alert>}
-      {byHand && !printMsg && <div className="done-note">Saved without printing. Press Print bill for a receipt.</div>}
+      {byHand && !printMsg && <div className="done-note">Saved without printing. Press P or Print bill for a receipt.</div>}
       {printMsg && <Alert kind="warn">{printMsg} The bill is saved — you can print it again.</Alert>}
     </Modal>
   )

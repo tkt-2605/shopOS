@@ -206,8 +206,15 @@ function tabbablesIn(root: HTMLElement): HTMLElement[] {
  * It is portalled to the body so that "the page behind" is a single element the
  * stack can mark, rather than whichever branch of the tree happened to render it.
  */
+/**
+ * A key a dialog answers while it is the one on top: F6 for UPI on the payment
+ * sheet, P to print on the bill that is done. A function key works with the
+ * cursor in a field; a letter does not, because there it is typing.
+ */
+export interface DialogKey { key: string; run: () => void }
+
 export function Modal({
-  title, children, footer, onClose, wide = false, initialFocus,
+  title, children, footer, onClose, wide = false, initialFocus, keys,
 }: {
   title: string
   children: ReactNode
@@ -216,11 +223,15 @@ export function Modal({
   wide?: boolean
   /** When the first field is the wrong place to land. */
   initialFocus?: RefObject<HTMLElement | null> | undefined
+  /** Keys this dialog answers, only while nothing is stacked over it. */
+  keys?: readonly DialogKey[]
 }) {
   const id = useId()
   const dialog = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
   close.current = onClose
+  const keysNow = useRef(keys)
+  keysNow.current = keys
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
@@ -234,10 +245,20 @@ export function Modal({
     target?.focus()
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !isTopModal(id)) return
+      if (!isTopModal(id) || e.ctrlKey || e.altKey) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        close.current()
+        return
+      }
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+        || e.target instanceof HTMLSelectElement
+      const bound = keysNow.current?.find((k) => k.key.toLowerCase() === e.key.toLowerCase())
+      if (!bound || (typing && e.key.length === 1)) return
       e.preventDefault()
       e.stopPropagation()
-      close.current()
+      bound.run()
     }
     // Capture, so a page shortcut bound to the window cannot see the key first.
     window.addEventListener('keydown', onKey, true)

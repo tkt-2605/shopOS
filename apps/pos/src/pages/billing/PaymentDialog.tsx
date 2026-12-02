@@ -62,11 +62,22 @@ export function PaymentDialog({
     onPay([{ method: 'cash', amount: due, ...(tendered !== null && tendered > due ? { tendered } : {}) }])
   }
   const payAll = (method: Tender) => onPay([{ method, amount: due }])
+  /* Enter in the cash box pays cash. These take the rest, each only when its
+     button could be pressed: a short-stock question still unanswered, or no
+     customer for credit, leaves the key doing nothing, as the button would. */
+  const open = due > 0 && !splitting && !blockedOnShort && !busy
+  const payKeys = [
+    { key: 'F6', run: () => { if (open) payAll('upi') } },
+    { key: 'F7', run: () => { if (open) payAll('card') } },
+    { key: 'F8', run: () => { if (open && customer) payAll('credit') } },
+    { key: 'F9', run: () => { if (open) setSplitting(true) } },
+  ]
 
   return (
     <Modal
       title={`Take payment — ${Money.formatWithSymbol(due)}`}
       onClose={onClose}
+      keys={payKeys}
       footer={<button className="btn" onClick={onClose}>Cancel</button>}
     >
       {redeemable > 0 && (
@@ -194,19 +205,20 @@ export function PaymentDialog({
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <button className="btn primary lg" disabled={blockedOnShort || busy || underpaid} onClick={payCash}>
             {change !== null && change > 0 ? `Cash — give ${Money.formatWithSymbol(change)} back` : 'Cash'}
+            <span className="key-hint">Enter</span>
           </button>
-          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('upi')}>UPI</button>
-          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('card')}>Card/NEFT</button>
+          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('upi')}>UPI <span className="key-hint">F6</span></button>
+          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('card')}>Card/NEFT <span className="key-hint">F7</span></button>
           <button
             className="btn lg"
             disabled={blockedOnShort || busy || !customer}
             onClick={() => payAll('credit')}
           >
-            Credit
+            Credit <span className="key-hint">F8</span>
           </button>
           <button className="btn" style={{ gridColumn: '1 / -1' }} disabled={blockedOnShort || busy}
             onClick={() => setSplitting(true)}>
-            Split — part cash, part UPI, card/NEFT or credit
+            Split — part cash, part UPI, card/NEFT or credit <span className="key-hint">F9</span>
           </button>
         </div>
       )}

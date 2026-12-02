@@ -40,7 +40,7 @@ export function TotalsPanel({
           <button className="btn" style={{ width: '100%', justifyContent: 'space-between' }}
             onClick={onPickCustomer}>
             <span>{cart.customer?.name ?? 'Walk-in'}</span>
-            <span style={{ color: 'var(--ink-3)' }}>Change</span>
+            <span style={{ color: 'var(--ink-3)' }}>Change <span className="key-hint">F2</span></span>
           </button>
         </Field>
         {cart.customer && cart.customer.outstanding > 0 && (

@@ -133,3 +133,34 @@ describe("an item's page", () => {
     expect((await productsByIds(db, [pen]))[0]?.name).toBe('XO pen')
   })
 })
+
+describe('the search box on Items', () => {
+  it('opens a scanned item at once when the scanner presses Enter', async () => {
+    const now = new Date().toISOString()
+    const stapler = newId()
+    await db.execute(
+      `INSERT INTO products (id, name, base_rate, tax_rate_bp, created_at, updated_at)
+       VALUES (?, 'Kangaro stapler', 9000, 1800, ?, ?)`, [stapler, now, now])
+    await db.execute('INSERT INTO product_barcodes (id, product_id, barcode, is_primary, created_at) VALUES (?, ?, ?, 1, ?)',
+      [newId(), stapler, '8906001234567', now])
+    render(<Inventory />)
+    await waitFor(() => rowOf('A4 Copier Paper'))
+
+    const box = screen.getByPlaceholderText('Search or scan items')
+    fireEvent.change(box, { target: { value: '8906001234567' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+
+    expect(await screen.findByRole('tab', { name: /Price/ })).toBeTruthy()
+    expect(screen.getByText('Kangaro stapler', { selector: 'div' })).toBeTruthy()
+  })
+
+  it('lists what matches without opening anything when several items do', async () => {
+    render(<Inventory />)
+    await waitFor(() => rowOf('A4 Copier Paper'))
+    const box = screen.getByPlaceholderText('Search or scan items')
+    fireEvent.change(box, { target: { value: 'a' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await waitFor(() => rowOf('A4 Copier Paper'))
+    expect(screen.queryByRole('tab', { name: /Price/ })).toBeNull()
+  })
+})

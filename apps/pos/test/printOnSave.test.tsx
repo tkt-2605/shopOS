@@ -65,7 +65,7 @@ describe('the print-on-save setting', () => {
 describe('the Bill complete window', () => {
   it('offers to print again when the receipt already went to the printer', () => {
     done()
-    expect(screen.getByRole('button', { name: 'Print again' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Print again/ })).toBeTruthy()
     expect(screen.queryByText(/Saved without printing/)).toBeNull()
   })
 
@@ -75,7 +75,7 @@ describe('the Bill complete window', () => {
     expect(screen.getByText(/Saved without printing/)).toBeTruthy()
     expect(printed).toEqual([])
 
-    fireEvent.click(screen.getByRole('button', { name: 'Print bill' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Print bill/ }))
     await waitFor(() => expect(printed).toEqual(['bill-1']))
   })
 })
@@ -92,6 +92,6 @@ describe('the switch on the Printer settings', () => {
     cleanup()
 
     done()
-    expect(screen.getByRole('button', { name: 'Print bill' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Print bill/ })).toBeTruthy()
   })
 })

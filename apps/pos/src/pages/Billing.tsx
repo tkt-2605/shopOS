@@ -7,11 +7,11 @@ import {
 import { useCore, useUser } from '../core/CoreProvider'
 import { printBill, printsOnSave } from '../core/print'
 import { SheetPreview } from '../ui/SheetPreview'
-import { useBillTabs, MAX_TABS, type Cart, type CartLine } from '../core/useBillTabs'
+import { useBillTabs, type Cart, type CartLine } from '../core/useBillTabs'
 import { pricedForOf, pricingBatch } from '../core/billCarts'
 import { useCartTotals } from './billing/useCartTotals'
 import { useRepricing } from '../core/useRepricing'
-import { useShortcuts } from '../core/useShortcuts'
+import { useBillingKeys } from './billing/useBillingKeys'
 import { Empty, Rupees } from '../ui/components'
 import { usePickList, Results } from '../ui/PickList'
 import { useSearch, productMatches } from '../ui/useSearch'
@@ -338,29 +338,15 @@ export default function Billing() {
     focusScan()
   }, [db, user.id, active.lines, tabs, totals.grandTotal, due, redeemPoints, focusScan, repricing, ask])
 
-  /* The counter should not need the mouse. Only bound keys are advertised.
-     Every one of these now stands down while a dialog is open — the payment
-     sheet used to be reachable with F12 from inside the customer picker, and
-     Ctrl+W would cancel the bill behind whatever was on screen. */
-  useShortcuts([
-    // Allowed while typing: the cashier is often in the quantity box when the
-    // customer is ready to pay.
-    { key: 'F12', whileTyping: true, run: () => { if (!empty && !unfinished && !repricing && !done) setPaying(true) } },
-    { key: 't', ctrl: true, whileTyping: true, run: () => tabs.open() },
-    { key: 'w', ctrl: true, whileTyping: true, run: () => void closeTab(active) },
-    ...Array.from({ length: MAX_TABS }, (_, i) => ({
-      key: String(i + 1),
-      ctrl: true,
-      whileTyping: true,
-      run: () => {
-        const target = tabs.tabs[i]
-        if (target) tabs.select(target.tabId)
-      },
-    })),
-    // Not while typing: a cashier searching for "Tuf 1/2" is not asking to jump
-    // back to the scan box.
-    { key: '/', run: focusScan },
-  ])
+  // The counter should not need the mouse: see `useBillingKeys` for the whole flow.
+  useBillingKeys({
+    pay: () => { if (!empty && !unfinished && !repricing && !done) setPaying(true) },
+    pickCustomer: () => { if (!done) setPickingCustomer(true) },
+    newTab: () => tabs.open(),
+    closeTab: () => void closeTab(active),
+    selectTab: (i) => { const target = tabs.tabs[i]; if (target) tabs.select(target.tabId) },
+    focusScan,
+  })
 
   async function closeTab(cart: Cart) {
     if (cart.lines.length > 0) {

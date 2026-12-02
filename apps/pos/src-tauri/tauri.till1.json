@@ -6,6 +6,7 @@
     "windows": [
       {
         "label": "main",
+        "visible": false,
         "title": "ShopOS — Till 1",
         "width": 1280,
         "height": 800,

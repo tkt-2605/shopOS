@@ -107,6 +107,7 @@ pub fn run() {
             let db_path = dir.join(paths::DB_FILE);
             match instance::hold(&dir, instance::RESTART_GRACE) {
                 Ok(held) => {
+                    show_main(app);
                     app.manage(instance::Instance(held));
                     instance::watch(app.handle().clone(), dir.clone());
                     autostart::tidy(app.handle());
@@ -302,12 +303,25 @@ pub fn run() {
 /// message, and `App.tsx` asks `startup_status` first and shows it. The other
 /// state is managed too, because a command that asks for state nobody managed
 /// panics, and the failure screen still calls a few of them.
+/// The window is made hidden (`"visible": false` in every tauri config) and
+/// shown here, once this copy knows it is the one that stays. A second copy
+/// started while one is open -- Windows restoring apps at sign-in, or a double
+/// click -- used to put up an empty window for the few seconds it waited
+/// before handing over to the first, which read as a till that opened twice
+/// and then closed itself.
+fn show_main(app: &tauri::App) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
+}
+
 fn refuse_to_open(
     app: &mut tauri::App,
     kind: db::FailureKind,
     message: String,
     db_path: &std::path::Path,
 ) {
+    show_main(app);
     app.manage(db::DbState(Err(db::StartupFailure::before_opening(kind, message, db_path))));
     if app.try_state::<restore::LastRestore>().is_none() {
         app.manage(restore::LastRestore(restore::Report::default()));
