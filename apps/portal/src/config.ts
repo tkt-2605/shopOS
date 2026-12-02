@@ -46,16 +46,29 @@ export interface PortalConfig extends PortalDeps {
   close: () => Promise<void>
 }
 
+/**
+ * A setting, or null when it is missing or blank.
+ *
+ * An env file passes `SHOPOS_LICENCE_KEY=` as an empty string, not as unset,
+ * and every template line left unfilled is one of those. Read as given, an
+ * empty key stopped the portal starting and an empty admin token said issuing
+ * was enabled when no token could ever match it.
+ */
+function setting(env: NodeJS.ProcessEnv, name: string): string | null {
+  const value = env[name]?.trim()
+  return value ? value : null
+}
+
 export async function fromEnvironment(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<PortalConfig> {
-  const db = openDatabase(env['SHOPOS_PORTAL_DB'] ?? 'portal.db')
+  const db = openDatabase(setting(env, 'SHOPOS_PORTAL_DB') ?? 'portal.db')
   await migratePortal(db)
 
-  const privateKey = env['SHOPOS_LICENCE_KEY'] ?? null
+  const privateKey = setting(env, 'SHOPOS_LICENCE_KEY')
   const signingKey = privateKey === null ? null : await loadSigningKey(privateKey)
 
-  const names = (env['SHOPOS_OTP_CHANNELS'] ?? 'console').split(',').map((n) => n.trim())
+  const names = (setting(env, 'SHOPOS_OTP_CHANNELS') ?? 'console').split(',').map((n) => n.trim())
   const channels = names.map((name) => channelNamed(name, env))
   const channel = firstThatWorks(channels)
 
@@ -72,14 +85,14 @@ export async function fromEnvironment(
     db,
     channel,
     signingKey,
-    kid: env['SHOPOS_LICENCE_KID'] ?? 'shopos-dev',
-    adminToken: env['SHOPOS_ADMIN_TOKEN'] ?? null,
+    kid: setting(env, 'SHOPOS_LICENCE_KID') ?? 'shopos-dev',
+    adminToken: setting(env, 'SHOPOS_ADMIN_TOKEN'),
     ...(exposeCodes ? { exposeCodes: true } : {}),
     throttle: new AddressThrottle(),
-    vendors: parseVendors(env['SHOPOS_VENDOR_PHONES']),
-    filesDir: env['SHOPOS_PORTAL_FILES'] ?? 'portal-files',
-    digestBot: env['SHOPOS_DIGEST_TOKEN'] && env['SHOPOS_DIGEST_CHAT']
-      ? { token: env['SHOPOS_DIGEST_TOKEN'], chat: env['SHOPOS_DIGEST_CHAT'] }
+    vendors: parseVendors(setting(env, 'SHOPOS_VENDOR_PHONES') ?? undefined),
+    filesDir: setting(env, 'SHOPOS_PORTAL_FILES') ?? 'portal-files',
+    digestBot: setting(env, 'SHOPOS_DIGEST_TOKEN') && setting(env, 'SHOPOS_DIGEST_CHAT')
+      ? { token: setting(env, 'SHOPOS_DIGEST_TOKEN')!, chat: setting(env, 'SHOPOS_DIGEST_CHAT')! }
       : null,
     close: () => db.close(),
   }
@@ -88,7 +101,7 @@ export async function fromEnvironment(
 function channelNamed(name: string, env: NodeJS.ProcessEnv): OtpChannel {
   switch (name) {
     case 'console': return consoleChannel()
-    case 'telegram': return telegramGateway({ token: env['SHOPOS_TELEGRAM_TOKEN'] ?? null })
+    case 'telegram': return telegramGateway({ token: setting(env, 'SHOPOS_TELEGRAM_TOKEN') })
     case 'sms': return smsChannel()
     case 'whatsapp': return whatsappChannel()
     default:

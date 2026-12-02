@@ -1,0 +1,39 @@
+# The vendor portal, and later the tunnel that publishes it.
+#
+#   cd deploy/portal
+#   cp portal.env.example portal.env     # then fill it in; never commit it
+#   docker compose up -d --build
+#
+# The portal answers on http://127.0.0.1:8787 of the machine it runs on, which
+# is the address the local tills are built to report to. On WSL, Windows
+# reaches it at the same address.
+#
+# The tunnel service is commented out until a Cloudflare tunnel exists for it
+# (see README.md). It publishes the portal at an https address without opening
+# a port on the router, and moves to a VPS with the rest of this file.
+
+name: shopos-portal
+
+services:
+  portal:
+    build:
+      context: ../..
+      dockerfile: deploy/portal/Dockerfile
+    image: shopos-portal
+    restart: unless-stopped
+    env_file: portal.env
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - portal-data:/data
+
+  # tunnel:
+  #   image: cloudflare/cloudflared:2025.11.1
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   env_file: tunnel.env          # TUNNEL_TOKEN=... from the Cloudflare dashboard
+  #   depends_on: [portal]
+
+volumes:
+  # Licences issued, owner accounts and health reports. Back it up: see README.md.
+  portal-data:

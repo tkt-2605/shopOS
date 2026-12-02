@@ -44,3 +44,6 @@ apps/pos/src-tauri/tauri.release.json
 
 # Local till build output.
 .till-build*.log
+
+# The portal container's secrets (deploy/portal/README.md)
+deploy/portal/*.env

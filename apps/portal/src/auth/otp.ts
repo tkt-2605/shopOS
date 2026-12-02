@@ -329,13 +329,18 @@ function sameCode(a: string, b: string): boolean {
 /**
  * E.164, or null.
  *
- * Deliberately narrow. A ten-digit Indian number typed without a country code
- * is the common case and is *not* silently given `+91`: this portal will have
- * shops outside India before it has a way to change a phone number, and
- * guessing the country from the developer's own is how an account ends up
- * belonging to somebody in another country with the same ten digits.
+ * A number written with its country code is taken as it is. One written the
+ * way an Indian mobile is usually typed -- ten digits starting 6 to 9, or the
+ * same after `0` or `91` -- is given `+91` (decided 3 Dec 2026). This used to
+ * refuse it, so that no account could land on another country's same ten
+ * digits; but every shop is in India for now, owners type their number
+ * without the code, and the owner's own first sign-in to the console went to
+ * a `+1` number because the box would not guess. A shop outside India types
+ * its `+` code, and nothing else is guessed.
  */
 export function normalisePhone(raw: string): string | null {
   const trimmed = raw.replace(/[\s()\-.]/g, '')
+  const india = /^(?:0|91)?([6-9]\d{9})$/.exec(trimmed)
+  if (india) return `+91${india[1]}`
   return /^\+[1-9]\d{7,14}$/.test(trimmed) ? trimmed : null
 }

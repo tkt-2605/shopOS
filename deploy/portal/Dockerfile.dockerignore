@@ -1,0 +1,15 @@
+# Only what deploy/portal/Dockerfile copies. Everything else stays out of the
+# build context, so building from a Windows folder through WSL stays quick.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/core/package.json
+!packages/core/src/**
+!packages/core/tsconfig.json
+!apps/portal/package.json
+!apps/portal/src/**
+!apps/portal/tsconfig.json
+!apps/pos/package.json
+!tools/virtual-till/package.json
+!tools/synthetic-shop/package.json

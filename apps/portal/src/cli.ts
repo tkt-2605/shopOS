@@ -16,7 +16,7 @@ import { setBoard } from './routes/switches.js'
  *   npx tsx apps/portal/src/cli.ts keygen
  *   npx tsx apps/portal/src/cli.ts issue --shop <id> --tier cloud --paid-through 2027-03-31
  *   npx tsx apps/portal/src/cli.ts show --shop <id>
- *   npx tsx apps/portal/src/cli.ts serve --port 8787
+ *   npx tsx apps/portal/src/cli.ts serve --port 8787 [--host 0.0.0.0]
  *
  * ## Not `npm run portal --`, and this cost an evening
  *
@@ -112,9 +112,12 @@ switch (command) {
   case 'serve': {
     const portal = await fromEnvironment()
     const port = Number(flag('port') ?? '8787')
-    await serve(portal, { port })
+    /* 127.0.0.1 unless told otherwise. A container is told 0.0.0.0, because
+       inside it the published port arrives on the container's own address. */
+    const host = flag('host') ?? '127.0.0.1'
+    await serve(portal, { port, host })
     process.stdout.write(
-      `portal on http://127.0.0.1:${port} — ` +
+      `portal on http://${host}:${port} — ` +
       `otp via ${portal.channel.name}, ` +
       `${portal.signingKey === null ? 'no signing key' : `signing as ${portal.kid}`}, ` +
       `${portal.vendors?.size ?? 0} vendor phone(s), ` +

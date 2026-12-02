@@ -74,11 +74,11 @@ describe('asking for a code', () => {
     expect(Object.keys(known).sort()).toEqual(Object.keys(stranger).sort())
   })
 
-  it('refuses a number with no country code, rather than guessing India', async () => {
+  it('takes an Indian mobile typed without its code as +91, and sends the code there', async () => {
     const portal = await portalWith()
-    const started = await startOtp(portal.db, { channel: portal.channel }, { phone: '9876543210' })
-    expect(started).toMatchObject({ ok: false, code: 'BAD_PHONE' })
-    expect(portal.channel.sent).toHaveLength(0)
+    const started = await startOtp(portal.db, { channel: portal.channel }, { phone: '98765 43210' })
+    expect(started.ok).toBe(true)
+    expect(portal.channel.sent.map((s) => s.phone)).toEqual(['+919876543210'])
   })
 
   it('makes you wait a minute before sending another', async () => {
@@ -355,8 +355,14 @@ describe('phone numbers', () => {
     expect(normalisePhone('+1 (555) 123 4567')).toBe('+15551234567')
   })
 
-  it('refuses everything else', () => {
-    for (const bad of ['9876543210', '+0123456789', 'not a phone', '', '+91', '+9198765432101234']) {
+  it('gives +91 to an Indian mobile written the way it is usually typed', () => {
+    for (const typed of ['9876543210', '098765 43210', '91 98765 43210', '919876543210']) {
+      expect(normalisePhone(typed), typed).toBe('+919876543210')
+    }
+  })
+
+  it('guesses nothing else: a landline, a short number or another country needs its + code', () => {
+    for (const bad of ['5551234567', '04423456789', '987654321', '+0123456789', 'not a phone', '', '+91', '+9198765432101234']) {
       expect(normalisePhone(bad), bad).toBeNull()
     }
   })
