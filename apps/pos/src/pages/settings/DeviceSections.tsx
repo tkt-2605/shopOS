@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { deviceSetting, setDeviceSetting } from '../../core/device'
-import { listPrinters, defaultPrinter } from '../../core/print'
+import { listPrinters, defaultPrinter, printsOnSave, setPrintsOnSave } from '../../core/print'
 import { Card, Field } from '../../ui/components'
-import { Group, Intro } from './parts'
+import { Group, Intro, Switch } from './parts'
 
 /*
  * The two sections that belong to this computer rather than to the shop: which
@@ -29,6 +29,8 @@ export function PrinterSection() {
   const [printers, setPrinters] = useState<string[]>([])
   const [printer, setPrinter] = useState('')
   const [systemDefault, setSystemDefault] = useState<string | null>(null)
+  const [onSave, setOnSave] = useState(printsOnSave)
+  const [notKept, setNotKept] = useState(false)
 
   useEffect(() => {
     void (async () => {
@@ -62,6 +64,18 @@ export function PrinterSection() {
             ? 'No printers found on this machine.'
             : 'Receipts are sent as raw ESC/POS, so the driver cannot reinterpret them. The A4 sheet goes through the Windows print dialog instead, where any printer can be chosen.'}
         </div>
+        <Switch
+          id="print-on-save" on={onSave}
+          onChange={(on) => {
+            setOnSave(on)
+            void setPrintsOnSave(on).then((kept) => setNotKept(!kept))
+          }}
+          title="Print each bill as soon as it is paid"
+          note={'On: the receipt prints the moment the bill is saved. Off: the bill is saved without '
+            + 'printing, and Print bill on the Bill complete window prints it when the customer wants one. '
+            + 'Only this computer changes.'}
+        />
+        {notKept && <div className="settings-group-why">This computer could not save the choice, so it will be back as it was after a restart.</div>}
       </Card>
     </>
   )

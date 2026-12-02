@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useCore } from '../../core/CoreProvider'
-import { printBill } from '../../core/print'
+import { printBill, printsOnSave } from '../../core/print'
 import { previewBillSheet } from '../../core/printHtml'
 import { Modal, Alert, Rupees } from '../../ui/components'
 
@@ -25,6 +26,9 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
   onClose: () => void
 }) {
   const { db } = useCore()
+  /* Read once, when the bill is done: whether the receipt already went to the
+     printer decides whether this button prints it or prints it again. */
+  const [byHand] = useState(() => !printsOnSave())
   return (
     <Modal
       title="Bill complete"
@@ -32,7 +36,7 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
       footer={<>
         <button className="btn" onClick={() => {
           void printBill(db, done.billId).then((r) => onPrintMsg(r.ok ? null : r.message))
-        }}>Print again</button>
+        }}>{byHand ? 'Print bill' : 'Print again'}</button>
         {/* Over this dialog, with the counter untouched behind both. */}
         <button className="btn" onClick={() => {
           void previewBillSheet(db, done.billId).then((r) => {
@@ -58,6 +62,7 @@ export function DoneDialog({ done, printMsg, onPrintMsg, onSheet, onNewBill, onC
         </Alert>
       )}
       {done.points > 0 && <Alert kind="ok">{done.points} loyalty points earned</Alert>}
+      {byHand && !printMsg && <div className="done-note">Saved without printing. Press Print bill for a receipt.</div>}
       {printMsg && <Alert kind="warn">{printMsg} The bill is saved — you can print it again.</Alert>}
     </Modal>
   )

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { deviceSetting } from './device'
+import { deviceSetting, setDeviceSetting } from './device'
 import { logoRaster, logoBlockOf } from './logoRaster'
 import {
   Receipt, loadShopProfile, loadBillDetail, loadBillLoyalty, loadCustomer, customerAccount, customerStatement, businessDate, formatFor,
@@ -61,6 +61,27 @@ export async function defaultPrinter(): Promise<string | null> {
 }
 
 export type PrintResult = { ok: true } | { ok: false; message: string }
+
+/** The device setting that turns printing on save off for this computer. */
+export const PRINT_ON_SAVE = 'print_on_save'
+
+/**
+ * Whether this till prints each bill the moment it is saved.
+ *
+ * On unless this computer has been told otherwise, because that is what every
+ * till did before the choice existed. A counter with no printer, or a shop that
+ * hands most customers no paper, turns it off and prints with the button on the
+ * Bill complete window instead. A device setting, not a shop one: one counter
+ * may have a printer and the next may not.
+ */
+export function printsOnSave(): boolean {
+  return deviceSetting(PRINT_ON_SAVE) !== 'off'
+}
+
+/** Records the choice above. Returns false when this machine could not keep it. */
+export function setPrintsOnSave(on: boolean): Promise<boolean> {
+  return setDeviceSetting(PRINT_ON_SAVE, on ? null : 'off')
+}
 
 /**
  * Builds the receipt from what was actually saved, not from the cart in memory —

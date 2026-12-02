@@ -5,7 +5,7 @@ import {
   RULE_46F_THRESHOLD, type ProductListItem, type CustomerListItem,
 } from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
-import { printBill } from '../core/print'
+import { printBill, printsOnSave } from '../core/print'
 import { SheetPreview } from '../ui/SheetPreview'
 import { useBillTabs, MAX_TABS, type Cart, type CartLine } from '../core/useBillTabs'
 import { pricedForOf, pricingBatch } from '../core/billCarts'
@@ -329,8 +329,8 @@ export default function Billing() {
     const change = cash?.tendered ? { change: cash.tendered - cash.amount } : {}
     setDone({ billId, docNo: result.docNo, total: totals.grandTotal, points: result.pointsEarned, ...change, ...(result.corrected ? { corrected: result.corrected } : {}) })
     setPrintMsg(null)
-    // Print straight away; the dialog stays up so a failed print can be retried.
-    void printBill(db, billId).then((r) => { if (!r.ok) setPrintMsg(r.message) })
+    // Print straight away unless this till prints by hand; the dialog stays up for either.
+    if (printsOnSave()) void printBill(db, billId).then((r) => { if (!r.ok) setPrintMsg(r.message) })
     setPaying(false)
     setRedeemPoints(0)
     tabs.released()

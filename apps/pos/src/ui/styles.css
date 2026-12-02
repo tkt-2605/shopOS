@@ -722,6 +722,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .drawer-gate-note { font-size: 12.5px; color: var(--ink-2); }
 .drawer-gate-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
 .done-change { font-size: 20px; font-weight: 700; }
+.done-note { font-size: 13px; color: var(--ink-3); }
 .block-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
 
 .format-danger {

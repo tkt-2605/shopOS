@@ -31,11 +31,17 @@ vi.mock('../src/core/CoreProvider', () => ({
   useUser: () => core['user'],
   useDb: () => core['db'],
 }))
-vi.mock('../src/core/print', () => ({ printBill: async () => ({ ok: true }) }))
+const printing = vi.hoisted(() => ({ onSave: true, bills: [] as string[] }))
+vi.mock('../src/core/print', () => ({
+  printBill: async (_db: unknown, billId: string) => { printing.bills.push(billId); return { ok: true } },
+  printsOnSave: () => printing.onSave,
+}))
 
 const { default: Billing } = await import('../src/pages/Billing')
 
 beforeEach(async () => {
+  printing.onSave = true
+  printing.bills.length = 0
   db = openMemoryDatabase()
   await migrate(db, MIGRATIONS)
   seed = await bootstrap(db, { shopName: 'TRT Stationery' })
@@ -273,3 +279,27 @@ describe('a bill paid two ways', () => {
   })
 })
 
+
+describe('printing when a bill is paid', () => {
+  it('prints the receipt by itself, once, on a till left as it was', async () => {
+    render(<Billing />)
+    await scan('A4')
+    const billId = await payCash()
+    await waitFor(() => expect(printing.bills).toEqual([billId]))
+  })
+
+  it('saves without printing on a till that prints by hand, and prints when Print bill is pressed', async () => {
+    printing.onSave = false
+    render(<Billing />)
+    await scan('A4')
+    const billId = await payCash()
+
+    const window = await screen.findByText('Bill complete')
+    expect(screen.getByText(/Saved without printing/)).toBeTruthy()
+    expect(printing.bills).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Print bill' }))
+    await waitFor(() => expect(printing.bills).toEqual([billId]))
+    expect(window).toBeTruthy()
+  })
+})
