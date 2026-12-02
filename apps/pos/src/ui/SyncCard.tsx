@@ -213,7 +213,7 @@ export function SyncCard() {
       /* "Both tills agree" is a claim about a conversation that happened,
          and it used to be printed for a shop that has no second till: an empty
          report list read as "nothing disagreed". See `syncNotice`. */
-      const said = syncNotice(await runOnce(db, true))
+      const said = syncNotice(await runOnce(db, true), { main: role === 'main', tills: peers.length })
       if (said.kind === 'error') setError(explainRefusal(said.code))
       else if (said.kind === 'notice') setNotice(said.text)
       await refresh()

@@ -27,6 +27,19 @@ describe('after a catch-up', () => {
       .toEqual({ kind: 'notice', text: 'Nothing to sync with yet — pair a second till below.' })
   })
 
+  it('on the main, says the tills come to it rather than that there is nothing to sync with', () => {
+    /* The main dials nobody, so its round always finds no peers. With three
+       tills listed under it, "pair a second till" was simply wrong (3 Dec). */
+    const said = syncNotice(round({ peers: 0 }), { main: true, tills: 2 })
+    expect(said.kind).toBe('notice')
+    expect(said.kind === 'notice' && said.text).toMatch(/^This is the main till\. The others come to it/)
+  })
+
+  it('still says pair a second till on a main that has none yet', () => {
+    expect(syncNotice(round({ peers: 0 }), { main: true, tills: 0 }))
+      .toEqual({ kind: 'notice', text: 'Nothing to sync with yet — pair a second till below.' })
+  })
+
   it('says so when a round is already running underneath', () => {
     /* The loop runs every 45 seconds whether or not this screen is open, so
        pressing the button during one is ordinary, not an error. It is also not

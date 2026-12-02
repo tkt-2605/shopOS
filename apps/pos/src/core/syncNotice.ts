@@ -24,7 +24,13 @@ export type SyncNotice =
   | { kind: 'notice'; text: string }
   | { kind: 'silent' }
 
-export function syncNotice(round: LoopRound): SyncNotice {
+/**
+ * `main`: this till is the shop's main, and `tills` the others it knows. The
+ * main dials nobody -- the tills come to it (`TILL_EVERY_MS` in `syncLoop`) --
+ * so its round always finds no peers, and on a main with three tills the
+ * button said there was nothing to sync with (3 Dec).
+ */
+export function syncNotice(round: LoopRound, here: { main?: boolean; tills?: number } = {}): SyncNotice {
   /* A refusal outranks everything else. It is the one outcome a person has to
      act on — a schema mismatch, a till on the same counter — and it does not
      get better by being left alone. */
@@ -32,6 +38,13 @@ export function syncNotice(round: LoopRound): SyncNotice {
   if (refused?.error) return { kind: 'error', code: refused.error }
 
   if (round.skipped) return { kind: 'notice', text: 'A catch-up is already running.' }
+
+  if (round.peers === 0 && here.main && (here.tills ?? 0) > 0) {
+    return {
+      kind: 'notice',
+      text: 'This is the main till. The others come to it every 15 seconds, so there is nothing to start from here; the table shows when each last agreed.',
+    }
+  }
 
   if (round.peers === 0) {
     return { kind: 'notice', text: 'Nothing to sync with yet — pair a second till below.' }
