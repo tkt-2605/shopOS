@@ -1,4 +1,6 @@
 import type { SqlDriver } from '../db/driver.js'
+import { mainTill, tillRole } from './sync/layout.js'
+import { appVersionOf, laterRelease } from './sync/versionGap.js'
 
 /**
  * Deciding whether to install an update. The decision, not the download.
@@ -82,6 +84,14 @@ export type InstallRefusal =
    * step 7).
    */
   | { ok: false; code: 'BACKUP_FAILED'; detail: string }
+  /**
+   * This counter's main runs an older release than the one waiting here. The
+   * main updates first (`update-rollout.md`, step 10): a counter ahead of its
+   * main stops syncing across a breaking change until the main catches up.
+   * Refused once; pressing Install again goes ahead, because the person may
+   * know the main is being updated now.
+   */
+  | { ok: false; code: 'MAIN_BEHIND'; mainVersion: string }
 
 export type CanInstall = { ok: true } | InstallRefusal
 
@@ -92,9 +102,21 @@ export type CanInstall = { ok: true } | InstallRefusal
  * that offers the button and the drawer that is open are two different
  * pieces of state, and the one that matters is the one in the file.
  */
-export async function canInstall(db: SqlDriver, state: UpdateStage): Promise<CanInstall> {
+export async function canInstall(
+  db: SqlDriver, state: UpdateStage, opts: { mainBehindWaived?: boolean } = {},
+): Promise<CanInstall> {
   if (state.stage !== 'ready') {
     return { ok: false, code: 'NOT_READY', detail: `nothing to install (${state.stage})` }
+  }
+
+  /* A counter, not the main, whose main last said it runs something older.
+     A main never heard from since this till started is not a reason to wait. */
+  if (!opts.mainBehindWaived && await tillRole(db) === 'till') {
+    const main = await mainTill(db)
+    const theirs = main.device === null ? null : appVersionOf(main.device)
+    if (theirs !== null && laterRelease(state.update.version, theirs)) {
+      return { ok: false, code: 'MAIN_BEHIND', mainVersion: theirs }
+    }
   }
 
   /* raw: a left join for the register's name on a condition that is the
@@ -131,6 +153,10 @@ export function updateWords(state: UpdateStage, refusal?: InstallRefusal): strin
       if (refusal?.code === 'BACKUP_FAILED') {
         return `Version ${state.update.version} is ready, but the backup before it failed: `
           + `${refusal.detail}. Press Install again to update anyway`
+      }
+      if (refusal?.code === 'MAIN_BEHIND') {
+        return `Version ${state.update.version} is ready, but the main till still runs ${refusal.mainVersion}. `
+          + 'Update the main till first, or press Install again to update this one now'
       }
       if (refusal?.code === 'SESSION_OPEN') {
         return refusal.registerName === null

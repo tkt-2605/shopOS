@@ -19,7 +19,7 @@ export {
   quarantinedRecords, unreadQuarantineCount, acknowledgeQuarantine, discardQuarantined,
   type QuarantinedRecord,
 } from '../services/sync.js'
-export { onTillAhead, isAheadOfUs, type TillAhead } from '../services/sync.js'
+export { onTillAhead, isAheadOfUs, setAppVersion, appVersionOf, laterRelease, type TillAhead } from '../services/sync.js'
 export { adoptRestoredIdentity, type Adopted } from '../services/sync.js'
 export {
   takeCopy, wouldLoseWork, type CopyHost, type CopyMaker, type CopyPlan, type CopyRefusal, type ShopCopy,

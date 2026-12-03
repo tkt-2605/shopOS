@@ -34,6 +34,8 @@ export interface PeerHello {
   registerId?: string | null
   /** How far the peer has read of *our* feed. */
   yourCursorWithThem: number
+  /** The release the peer runs, when its build says (0.8.6 and later). */
+  appVersion?: string
   /**
    * How far *their* feed goes.
    *

@@ -11,7 +11,7 @@ import { clock } from '../../clock.js'
 import { applyBatch } from './apply.js'
 import { BATCH, changedHere, collectChanges } from './collect.js'
 import { rememberPeer } from './peers.js'
-import { isAheadOfUs, noteTillAhead } from './versionGap.js'
+import { isAheadOfUs, noteTillAhead, noteAppVersion } from './versionGap.js'
 import { hearMain, mainTill } from './layout.js'
 import type { PeerHello, SyncResult, SyncTransport } from './types.js'
 
@@ -33,6 +33,8 @@ export async function syncWith(
   if (me === null) return { ok: false, code: 'NO_IDENTITY' }
 
   const hello = await transport.hello(await mainTill(db), await feedHead(db))
+  // Which release the peer runs, so this till does not install past its main (`versionGap.ts`).
+  if (hello.deviceId) noteAppVersion(hello.deviceId, hello.appVersion)
 
   /* Before a single row moves.
    *

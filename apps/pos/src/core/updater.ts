@@ -175,6 +175,8 @@ export function createUpdater(opts: UpdaterOptions): Updater {
   let refusal: InstallRefusal | undefined
   // Set once a person has been told the copy failed, so pressing again goes ahead.
   let backupWaived = false
+  // Likewise once told the main is on an older release (`MAIN_BEHIND`).
+  let mainBehindWaived = false
   const listeners = new Set<(state: UpdateStage) => void>()
 
   const move = (next: UpdateStage): UpdateStage => {
@@ -237,8 +239,9 @@ export function createUpdater(opts: UpdaterOptions): Updater {
     },
 
     async apply(): Promise<InstallRefusal | void> {
-      const allowed = await canInstall(opts.db, state)
+      const allowed = await canInstall(opts.db, state, { mainBehindWaived })
       if (!allowed.ok) {
+        if (allowed.code === 'MAIN_BEHIND') mainBehindWaived = true
         refusal = allowed
         /* Re-announced so the sidebar's sentence changes from "ready to
            install" to "close the drawer at Counter 2 first" without the

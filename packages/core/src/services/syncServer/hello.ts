@@ -9,7 +9,7 @@ import { resolveDeviceRegister } from '../registers.js'
 import { getSetting } from '../settings.js'
 import { clock } from '../../clock.js'
 import { currentServingRegister } from './serving.js'
-import { isAheadOfUs, noteTillAhead } from '../sync/versionGap.js'
+import { isAheadOfUs, noteTillAhead, ownAppVersion } from '../sync/versionGap.js'
 import { hearMain, mainTill } from '../sync/layout.js'
 import { type SyncRequest, type SyncResponse, ok, parse } from './wire.js'
 
@@ -86,5 +86,8 @@ export async function handleHello(db: SqlDriver, them: string, request: SyncRequ
        which the asking side reads as no claim. */
     mainDevice: main.device,
     mainEpoch: main.epoch,
+    /* Which release this till runs, so a counter does not install past its
+       main. Left out by a build that was never told its own. */
+    ...(ownAppVersion() === null ? {} : { appVersion: ownAppVersion() }),
   })
 }

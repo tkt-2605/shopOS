@@ -8,7 +8,8 @@ import { caughtUpAfterRestore } from './restoreHold'
 import { logEvent } from './log'
 import { servingOn, lookAround, keepTheDoorRight } from './syncHost'
 import { syncFetch } from './syncFetch'
-import { nextBackoff } from '@shopos/core'
+import { nextBackoff, setAppVersion } from '@shopos/core'
+import { appVersion } from './version'
 
 /**
  * Catching up without anybody pressing anything.
@@ -146,6 +147,9 @@ async function tick(db: SqlDriver): Promise<void> {
 
 export function startSyncLoop(db: SqlDriver): void {
   if (timer !== null) return
+  /* Which release this is, said in every hello so a counter does not install
+     past its main (`versionGap.ts`). Core cannot ask Rust itself. */
+  void appVersion().then((v) => setAppVersion(v?.version ?? null))
   timer = setInterval(() => { void tick(db).catch(() => undefined) }, TILL_EVERY_MS)
   // Once at the start, so a till that has just been switched on does not wait
   // three quarters of a minute before it knows anything.
