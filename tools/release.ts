@@ -207,6 +207,57 @@ export function retarget(m: Manifest, target: ReleaseTarget | null): Manifest {
   return target === null ? rest : { ...rest, shops: target }
 }
 
+// ---------------------------------------------------------------- frozen shops
+
+/**
+ * Shops that stay on the release they have until someone decides otherwise:
+ * a local-main shop whose owner wants no surprises, or one being watched after
+ * a problem (Phase 1 of the roadmap). Kept in `release-holds.json` at the root
+ * of the repository, so the list is reviewed like code and every release reads
+ * the same one.
+ *
+ *   npx tsx tools/release.ts freeze 01a11301 --why "owner asked, local main"
+ *   npx tsx tools/release.ts thaw 01a11301
+ *   npx tsx tools/release.ts frozen
+ *
+ * Every manifest and every retarget holds them, `--all` and `--percent`
+ * included. A release that names one with `--only` reaches it: that is how a
+ * frozen shop is sent one chosen release.
+ *
+ * Not yet: a patch line for a frozen shop. Tills read one feed (GitHub's
+ * latest release), so a fix built for an older release would become the
+ * latest for every shop. It needs a second feed, decided when the first shop
+ * is frozen and needs a fix.
+ */
+export interface Frozen { shop: string; since: string; why: string }
+
+export const HOLDS_FILE = 'release-holds.json'
+
+export function readFrozen(text: string): Frozen[] {
+  const parsed = JSON.parse(text) as { frozen?: unknown }
+  if (!Array.isArray(parsed.frozen)) throw new Error(`${HOLDS_FILE} has no "frozen" list`)
+  return parsed.frozen.map((f) => {
+    const e = f as Partial<Frozen>
+    if (typeof e.shop !== 'string' || shortShopId(e.shop).length < 8) throw new Error(`${HOLDS_FILE}: "${String(e.shop)}" is not a shop id`)
+    return { shop: shortShopId(e.shop), since: String(e.since ?? ''), why: String(e.why ?? '') }
+  })
+}
+
+/** `target` with every frozen shop held, except one it names in `only` on purpose. */
+export function withFrozen(target: ReleaseTarget | null, frozen: readonly string[]): ReleaseTarget | null {
+  const chosen = new Set(target?.only ?? [])
+  const keep = frozen.map(shortShopId).filter((id) => !chosen.has(id))
+  if (keep.length === 0) return target
+  const hold = [...new Set([...(target?.hold ?? []), ...keep])]
+  return { ...(target ?? {}), hold }
+}
+
+/** The list as the repository has it now; empty when there is no file yet. */
+export function frozenNow(): Frozen[] {
+  const path = join(root, HOLDS_FILE)
+  return existsSync(path) ? readFrozen(readFileSync(path, 'utf8')) : []
+}
+
 // ---------------------------------------------------------------- safety
 
 /**
@@ -354,7 +405,7 @@ if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.
     const found = findInstaller(BUNDLE_DIR, tag.replace(/^v/, ''))
     const out = join(BUNDLE_DIR, 'latest.json')
     // A hotfix tag names its own first shops; anything else starts where the repository says.
-    const shops = shopsFromTagMessage(env.TAG_MESSAGE) ?? firstShops(env.RELEASE_FIRST_SHOPS)
+    const shops = withFrozen(shopsFromTagMessage(env.TAG_MESSAGE) ?? firstShops(env.RELEASE_FIRST_SHOPS), frozenNow().map((f) => f.shop))
     writeFileSync(out, `${JSON.stringify(manifest({ tag, releaseRepo, ...found, shops }), null, 2)}\n`)
     process.stdout.write(`${describeTarget(tag, shops)}\n`)
     process.stdout.write(`${out}\n`)
@@ -367,8 +418,9 @@ if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.
     if (!/^[\w.-]+\/[\w.-]+$/.test(releaseRepo)) fail(['set RELEASE_REPO to the owner/repo tills update from'])
     const options = process.argv.slice(4)
     const despite = options.includes('--despite-crashes')
-    const chosen = targetFromArgs(options.filter((o) => o !== '--despite-crashes'))
-    if ('problems' in chosen) fail(chosen.problems)
+    const asked = targetFromArgs(options.filter((o) => o !== '--despite-crashes'))
+    if ('problems' in asked) fail(asked.problems)
+    const chosen = { target: withFrozen(asked.target, frozenNow().map((f) => f.shop)) }
     const dir = mkdtempSync(join(tmpdir(), 'shopos-target-'))
     execFileSync('gh', ['release', 'download', tag, '--repo', releaseRepo, '--pattern', 'latest.json', '--dir', dir], { stdio: 'inherit' })
     const path = join(dir, 'latest.json')
@@ -416,7 +468,26 @@ if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.
       `then, after a day with no crashes: npx tsx tools/release.ts target ${tag} --all`,
       '',
     ].join('\n'))
+  } else if (step === 'freeze' || step === 'thaw' || step === 'frozen') {
+    const path = join(root, HOLDS_FILE)
+    const list = frozenNow()
+    const shop = shortShopId(tag)
+    if (step !== 'frozen' && shop.length < 8) fail([`"${tag}" is not a shop id; use the 8 characters on its reports`])
+    let next = list
+    if (step === 'freeze') {
+      const at = process.argv.indexOf('--why')
+      const why = at >= 0 ? process.argv[at + 1] ?? '' : ''
+      if (!why.trim()) fail(['say why: --why "owner asked, local main"'])
+      next = [...list.filter((f) => f.shop !== shop), { shop, since: new Date().toLocaleDateString('en-CA'), why: why.trim() }]
+    } else if (step === 'thaw') {
+      if (!list.some((f) => f.shop === shop)) fail([`${shop} is not frozen`])
+      next = list.filter((f) => f.shop !== shop)
+    }
+    if (step !== 'frozen') writeFileSync(path, `${JSON.stringify({ frozen: next }, null, 2)}\n`)
+    process.stdout.write(next.length === 0 ? 'no shop is frozen\n'
+      : next.map((f) => `${f.shop}  since ${f.since}  ${f.why}`).join('\n') + '\n')
+    if (step !== 'frozen') process.stdout.write(`${HOLDS_FILE} changed; commit it so every release reads it\n`)
   } else {
-    fail([`unknown step "${step ?? ''}"; expected check, config, manifest, target or hotfix`])
+    fail([`unknown step "${step ?? ''}"; expected check, config, manifest, target, hotfix, freeze, thaw or frozen`])
   }
 }

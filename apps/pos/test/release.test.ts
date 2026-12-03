@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   releaseProblems, readReleaseInputs, releaseConfig, feedUrl, isMinisignPublicKey,
-  manifest, findInstaller, targetFromArgs, retarget, describeTarget, firstShops,
+  manifest, findInstaller, targetFromArgs, retarget, describeTarget, firstShops, readFrozen, withFrozen,
 } from '../../../tools/release'
 import { LICENCE_KEYS } from '../../../packages/core/src/config/licensing'
 
@@ -156,5 +156,30 @@ describe('which shops a release is for', () => {
       .toBe('0.2.20 is for only 01a1256f; never 51c78eec')
     expect(describeTarget('0.2.20', { percent: 0 })).toBe('0.2.20 is halted: no shop is offered it')
     expect(describeTarget('0.2.20', { only: ['01a1256f'], percent: 0 })).toBe('0.2.20 is for only 01a1256f; halted for everyone else')
+  })
+})
+
+describe('frozen shops (release-holds.json)', () => {
+  it('reads the list and refuses something that is not a shop id', () => {
+    expect(readFrozen('{"frozen":[{"shop":"01a1-1301-xxxx","since":"2026-12-04","why":"owner asked"}]}'))
+      .toEqual([{ shop: '01a11301', since: '2026-12-04', why: 'owner asked' }])
+    expect(() => readFrozen('{"frozen":[{"shop":"abc"}]}')).toThrow(/not a shop id/)
+    expect(() => readFrozen('{}')).toThrow(/no "frozen" list/)
+  })
+
+  it('holds a frozen shop from every release, --all and --percent included', () => {
+    expect(withFrozen(null, ['01a11301'])).toEqual({ hold: ['01a11301'] })
+    expect(withFrozen({ percent: 30 }, ['01a11301'])).toEqual({ percent: 30, hold: ['01a11301'] })
+    expect(withFrozen({ hold: ['51c78eec'] }, ['01a11301'])).toEqual({ hold: ['51c78eec', '01a11301'] })
+  })
+
+  it('lets a release that names a frozen shop with --only reach it, which is how it is sent one on purpose', () => {
+    expect(withFrozen({ only: ['01a11301'] }, ['01a11301'])).toEqual({ only: ['01a11301'] })
+    expect(withFrozen({ only: ['51c78eec'] }, ['01a11301'])).toEqual({ only: ['51c78eec'], hold: ['01a11301'] })
+  })
+
+  it('changes nothing when no shop is frozen', () => {
+    expect(withFrozen(null, [])).toBeNull()
+    expect(withFrozen({ percent: 10 }, [])).toEqual({ percent: 10 })
   })
 })

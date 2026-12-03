@@ -63,6 +63,15 @@ function el(tag, props, ...kids) {
   return node;
 }
 function show(...nodes) { main.replaceChildren(...nodes); }
+/* A shop's updates in a word: frozen, or how many of its tills last said they were ready. */
+function updates(s) {
+  if (s.frozen) return el('span', { class: 'P3', title: s.frozen.why }, 'frozen since ' + s.frozen.since);
+  const said = s.tills.filter((t) => t.readiness);
+  if (said.length === 0) return 'not reported';
+  const ready = said.filter((t) => t.readiness.ready).length;
+  return el('span', { class: ready === said.length ? '' : 'P2' }, ready + ' of ' + s.tills.length + ' ready');
+}
+
 function ago(iso) {
   if (!iso) return 'never';
   const h = (Date.now() - Date.parse(iso)) / 3600000;
@@ -131,6 +140,7 @@ async function fleet() {
         el('td', { class: 'num' }, s.tills.length),
         el('td', { class: 'num' }, [...new Set(s.tills.map((t) => t.version))].join(', ')),
         el('td', {}, ago(s.tills.map((t) => t.receivedAt).sort().pop())),
+        el('td', {}, updates(s)),
         el('td', {}, ['P1', 'P2', 'P3'].filter((p) => s.alerts[p]).map((p) => el('span', { class: p }, s.alerts[p] + ' ' + p + ' ')))))); };
   find.addEventListener('input', fill);
   fill();
@@ -149,7 +159,7 @@ async function fleet() {
     el('div', { class: 'card' }, el('h2', {}, 'To look at (' + urgent.length + ')'), alertList(urgent, names)),
     releases,
     el('p', {}, find, ' ', el('span', { class: 'muted' }, data.shops.length + ' shop(s)')),
-    el('div', { class: 'wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Shop', 'Code', 'Tills', 'Version', 'Last report', 'Alerts'].map((h) => el('th', {}, h)))), body)),
+    el('div', { class: 'wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ['Shop', 'Code', 'Tills', 'Version', 'Last report', 'Updates', 'Alerts'].map((h) => el('th', {}, h)))), body)),
   );
 }
 
@@ -194,6 +204,9 @@ async function shop(shopId) {
         fact('Runs', runs, s.runs && s.runs.panicked ? 'P2' : ''),
         fact('Kinds of error', s.errorKinds),
         fact('Schema', s.schemaVersion ?? 'unknown'),
+        fact('Ready to update', !s.readiness ? 'not reported'
+          : s.readiness.ready ? 'yes' + (s.readiness.warns.length ? ' (warnings: ' + s.readiness.warns.join(', ') + ')' : '')
+          : 'no: ' + s.readiness.stops.join(', '), s.readiness && !s.readiness.ready ? 'P2' : ''),
         ...s.peers.map((p) => fact('Agreed with ' + (p.label || p.deviceId.slice(0, 8)), ago(p.lastAgreedAt) + (p.lastError ? ' — ' + p.lastError : ''), p.lastError ? 'P2' : ''))),
       el('details', {}, el('summary', {}, 'History'), el('div', { class: 'wrap' }, history)),
       el('p', {}, forget));
@@ -212,6 +225,8 @@ async function shop(shopId) {
     el('ul', {}, data.log.map((l) => el('li', {}, ago(l.at) + ' · ' + l.action + (l.detail ? ' · ' + l.detail : '')))));
   show(back,
     el('h2', {}, (data.shopName || 'Shop') + ' · ' + shopId.slice(0, 4) + ' ' + shopId.slice(4, 8)),
+    data.frozen ? el('p', { class: 'P3' }, 'Frozen since ' + data.frozen.since + ': ' + data.frozen.why
+      + '. Releases skip this shop unless one names it (tools/release.ts thaw to undo).') : '',
     el('div', { class: 'card' }, el('h2', {}, 'Alerts'), alertList(data.alerts, null)),
     ...tills, uploads, el('div', { class: 'card' }, log));
 }

@@ -30,6 +30,9 @@ export interface Runs {
   unclean: number
 }
 
+/** "Ready to update?" as the till last worked it out (`apps/pos/src/core/readiness.ts`). */
+export interface ReadinessSeen { ready: boolean; stops: string[]; warns: string[]; at: string | null }
+
 export interface TillSummary {
   version: string | null
   schemaVersion: number | null
@@ -48,6 +51,8 @@ export interface TillSummary {
   runs: Runs | null
   errorKinds: number
   problems: string[]
+  /** "Ready to update?" as the till last worked it out. */
+  readiness: ReadinessSeen | null
 }
 
 export interface Report {
@@ -100,9 +105,18 @@ export function readReport(body: unknown): { ok: true; report: Report } | { ok: 
         runs: version === null ? null : runs(obj(obj(faults['sessions'])[version])),
         errorKinds: arr(faults['errors']).filter((e) => version === null || str(obj(e)['version']) === version).length,
         problems: arr(health['problems']).map(str).filter((p): p is string => p !== null).slice(0, 20),
+        readiness: readiness(app['readiness']),
       },
     },
   }
+}
+
+/** Null from a till too old to say, or one whose check failed to run. */
+function readiness(raw: unknown): ReadinessSeen | null {
+  const r = obj(raw)
+  if (typeof r['ready'] !== 'boolean') return null
+  const words = (v: unknown) => arr(v).map(str).filter((s): s is string => s !== null)
+  return { ready: r['ready'], stops: words(r['stops']), warns: words(r['warns']), at: str(r['at']) }
 }
 
 function integrity(rows: unknown): boolean | null {

@@ -22,10 +22,14 @@ services:
     image: shopos-portal
     restart: unless-stopped
     env_file: portal.env
+    environment:
+      # Which shops are frozen on their release, shown on the console (`tools/release.ts freeze`).
+      SHOPOS_HOLDS_FILE: /holds/release-holds.json
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
       - portal-data:/data
+      - ../../release-holds.json:/holds/release-holds.json:ro
 
   # tunnel:
   #   image: cloudflare/cloudflared:2025.11.1

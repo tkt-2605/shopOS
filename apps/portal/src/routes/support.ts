@@ -6,6 +6,7 @@ import { alertsFor } from '../health/alerts.js'
 import { receiveReport, latestPerTill, historyOf, reportBody, forgetKey, logSupport } from '../health/store.js'
 import { mayDo, type Role } from '../console/vendor.js'
 import { CONSOLE_PAGE } from '../console/page.js'
+import { frozenShops, shortId, type FrozenShop } from '../console/frozen.js'
 import { privacyPage } from '../legal/privacy.js'
 import { uploadsOf, uploadById, readUpload } from '../data/store.js'
 import { setBoard, boardFrom, latestBoard } from './switches.js'
@@ -57,11 +58,16 @@ export async function supportRoutes(
   if (method === 'GET' && path === '/v1/console/fleet') {
     const tills = await latestPerTill(deps.db)
     const alerts = alertsFor(tills, now)
-    const shops = new Map<string, { shopId: string; shopName: string | null; tills: unknown[]; alerts: Record<string, number> }>()
+    const frozen = frozenShops()
+    const shops = new Map<string, {
+      shopId: string; shopName: string | null; tills: unknown[]; alerts: Record<string, number>; frozen: FrozenShop | null
+    }>()
     for (const t of tills) {
-      const shop = shops.get(t.shopId) ?? { shopId: t.shopId, shopName: t.shopName, tills: [], alerts: { P1: 0, P2: 0, P3: 0 } }
+      const shop = shops.get(t.shopId) ?? {
+        shopId: t.shopId, shopName: t.shopName, tills: [], alerts: { P1: 0, P2: 0, P3: 0 }, frozen: frozen.get(shortId(t.shopId)) ?? null,
+      }
       shop.shopName ??= t.shopName
-      shop.tills.push({ deviceId: t.deviceId, version: t.summary.version, receivedAt: t.receivedAt })
+      shop.tills.push({ deviceId: t.deviceId, version: t.summary.version, receivedAt: t.receivedAt, readiness: t.summary.readiness ?? null })
       shops.set(t.shopId, shop)
     }
     for (const a of alerts) {
@@ -82,6 +88,7 @@ export async function supportRoutes(
     return ok({
       shopId,
       shopName: tills.find((t) => t.shopName)?.shopName ?? null,
+      frozen: frozenShops().get(shortId(shopId)) ?? null,
       alerts: alertsFor(tills, now),
       tills: await Promise.all(tills.map(async (t) => ({
         ...t, history: await historyOf(deps.db, shopId, t.deviceId),

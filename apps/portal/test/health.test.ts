@@ -325,3 +325,43 @@ describe('the console', () => {
     expect((await get(p, `/v1/console/shops/${SHOP}/tills/dev-a/forget-key`, token, 'POST')).status).toBe(403)
   })
 })
+
+describe('updates on the console: ready to update, and frozen shops', () => {
+  it('reads a till\u2019s "ready to update?" from its report, and nothing from a till too old to say', () => {
+    const said = readReport(report((r) => { r.app.readiness = { ready: false, stops: ['sync'], warns: ['backup'], at: hoursAgo(1) } }))
+    expect(said.ok && said.report.summary.readiness).toEqual({ ready: false, stops: ['sync'], warns: ['backup'], at: hoursAgo(1) })
+    const old = readReport(report())
+    expect(old.ok && old.report.summary.readiness).toBeNull()
+    const failed = readReport(report((r) => { r.app.readiness = { failed: 'disk' } }))
+    expect(failed.ok && failed.report.summary.readiness).toBeNull()
+  })
+
+  it('shows each till\u2019s readiness and the shop as frozen when release-holds.json says so', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const file = join(mkdtempSync(join(tmpdir(), 'holds-')), 'release-holds.json')
+    writeFileSync(file, JSON.stringify({ frozen: [{ shop: SHOP.slice(0, 8), since: '2026-12-04', why: 'owner asked' }] }))
+    const before = process.env['SHOPOS_HOLDS_FILE']
+    process.env['SHOPOS_HOLDS_FILE'] = file
+    try {
+      const p = await portal()
+      await post(p, report((r) => { r.app.readiness = { ready: true, stops: [], warns: [], at: hoursAgo(1) } }))
+      const token = await signIn(p, VENDOR)
+      const fleet = await get(p, '/v1/console/fleet', token)
+      expect(fleet.body.shops[0].frozen).toEqual({ since: '2026-12-04', why: 'owner asked' })
+      expect(fleet.body.shops[0].tills[0].readiness).toMatchObject({ ready: true })
+      const shop = await get(p, `/v1/console/shops/${SHOP}`, token)
+      expect(shop.body.frozen).toEqual({ since: '2026-12-04', why: 'owner asked' })
+    } finally {
+      if (before === undefined) delete process.env['SHOPOS_HOLDS_FILE']
+      else process.env['SHOPOS_HOLDS_FILE'] = before
+    }
+  })
+
+  it('shows nothing frozen when there is no file', async () => {
+    const { frozenShops } = await import('../src/console/frozen.js')
+    expect(frozenShops(undefined).size).toBe(0)
+    expect(frozenShops('C:/no/such/release-holds.json').size).toBe(0)
+  })
+})

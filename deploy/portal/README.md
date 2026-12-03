@@ -43,6 +43,24 @@ runs inside the container against the same database:
 docker compose exec portal node_modules/.bin/tsx apps/portal/src/cli.ts show --shop <id>
 ```
 
+## Frozen shops and "ready to update"
+
+The console shows, for each shop, whether it is frozen on its release and how
+many of its tills last said they were ready to update; and for each till, what
+its "Ready to update?" check found. Freezing is done with the release tool and
+committed, since every release reads the same file:
+
+```sh
+npx tsx tools/release.ts freeze <shop> --why "owner asked, local main"
+npx tsx tools/release.ts thaw <shop>
+npx tsx tools/release.ts frozen
+```
+
+`compose.yml` mounts `release-holds.json` read-only, so a freeze made with the
+tool shows on the console at once. A `git pull` can replace the file rather than
+rewrite it, and a mounted single file then keeps showing the old one: after a
+pull that changes it, `docker compose restart portal`.
+
 ## Back it up
 
 The volume `shopos-portal_portal-data` holds the licences, owner accounts and
