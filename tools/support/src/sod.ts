@@ -24,16 +24,45 @@ const PAYLOAD_MAGIC = Buffer.from('SOD1')
 const SALT = Buffer.from('shopos-support-data-v1')
 const CHUNK = 64 * 1024
 
+/**
+ * What a sealed file says about itself. Two kinds share the format and not the
+ * fields: a support file (`support_data.rs`) names the shop by id and says who
+ * made it and when; a daily backup (`vendor_backup.rs`, `kind: "backup"`) names
+ * the shop by name, the backup it came from and the computer. Every field is
+ * optional here, so neither kind prints "undefined" (3 Dec).
+ */
 export interface Manifest {
   format: number
-  shopId: string
-  deviceId: string
-  appVersion: string
-  madeAt: string
-  madeBy: string
-  note: string
-  anonymised: boolean
-  customersHidden: number
+  kind?: string
+  shopId?: string
+  shop?: string
+  backup?: string
+  device?: string
+  deviceId?: string
+  appVersion?: string
+  madeAt?: string
+  madeBy?: string
+  note?: string
+  anonymised?: boolean
+  customersHidden?: number
+}
+
+/** "3 Dec 2026, 19:20", read off a backup's own name (`shop-2026-12-03-1920`). */
+function backupTime(name: string | undefined): string | null {
+  const m = /(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})/.exec(name ?? '')
+  if (!m) return null
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1]
+  return `${Number(m[3])} ${month} ${m[1]}, ${m[4]}:${m[5]}`
+}
+
+/** The manifest in words, whichever kind it is: which shop, and how it was made. */
+export function describeManifest(m: Manifest): { shop: string; made: string } {
+  const shop = [m.shop, m.shopId].filter(Boolean).join(', ') || 'not named in the file'
+  if (m.kind === 'backup') {
+    const when = backupTime(m.backup)
+    return { shop, made: `daily backup${m.backup ? ` ${m.backup}` : ''}${when ? `, taken ${when}` : ''}${m.device ? ` on ${m.device}` : ''}` }
+  }
+  return { shop, made: `sent ${m.madeAt ?? 'at an unknown time'} by ${m.madeBy ?? 'someone unnamed'}` }
 }
 
 export interface VendorKey {

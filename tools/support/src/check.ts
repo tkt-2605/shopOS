@@ -70,7 +70,11 @@ export async function checkShop(db: SqlDriver): Promise<Section[]> {
   /* ── what Needs Attention shows the shop ──────────────────────────── */
   const found = await findDiscrepancies(db)
   add('Needs Attention', found.length === 0, found.length === 0 ? ['Nothing.']
-    : found.slice(0, 30).map((d) => `[${d.area}] ${d.title}${d.refs.length ? ` (${d.refs.slice(0, 6).join(', ')})` : ''}`))
+    : [
+        ...found.slice(0, 30).map((d) => `[${d.area}] ${d.title}${d.refs.length ? ` (${d.refs.slice(0, 6).join(', ')})` : ''}`),
+        // The list stops at 30 so a page stays readable; it says so rather than looking complete.
+        ...(found.length > 30 ? [`and ${found.length - 30} more (${found.length} in all)`] : []),
+      ])
 
   /* ── numbering ────────────────────────────────────────────────────── */
   add('Bill numbers', books.missingNumbers.length === 0, [

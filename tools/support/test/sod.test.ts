@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { open, seal, makeVendorKey, publicOf, type Manifest, type VendorKey } from '../src/sod.js'
+import { open, seal, makeVendorKey, publicOf, describeManifest, type Manifest, type VendorKey } from '../src/sod.js'
 
 /**
  * The file a till seals its shop's data into, opened on the vendor's side.
@@ -58,5 +58,26 @@ describe('the vendor key', () => {
     expect(publicOf(key)).toBe(key.jwk.x)
     expect(publicOf(key)).not.toContain(key.jwk.d)
     expect(Buffer.from(publicOf(key), 'base64url')).toHaveLength(32)
+  })
+})
+
+describe('what a sealed file says about itself', () => {
+  it('reads a daily backup by its own fields, with no "undefined" anywhere', () => {
+    const said = describeManifest({
+      format: 1, kind: 'backup', backup: 'shop-2026-12-03-1920.zip', shop: 'TRT GENERAL STORE',
+      deviceId: '51c78eec', appVersion: '0.8.3', device: 'DESKTOP-5FNPUUU', anonymised: false,
+    })
+    expect(said).toEqual({
+      shop: 'TRT GENERAL STORE',
+      made: 'daily backup shop-2026-12-03-1920.zip, taken 3 Dec 2026, 19:20 on DESKTOP-5FNPUUU',
+    })
+  })
+
+  it('reads a support file as before', () => {
+    const said = describeManifest({
+      format: 1, shopId: 'shop-1', deviceId: 'till-1', appVersion: '0.8.3',
+      madeAt: '2026-12-03T10:00:00Z', madeBy: 'admin', note: '', anonymised: false, customersHidden: 0,
+    })
+    expect(said).toEqual({ shop: 'shop-1', made: 'sent 2026-12-03T10:00:00Z by admin' })
   })
 })

@@ -15,7 +15,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
-import { open, type VendorKey } from './src/sod.js'
+import { open, describeManifest, type VendorKey } from './src/sod.js'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] ?? null : null }
@@ -40,11 +40,12 @@ writeFileSync(join(out, 'shop.db'), opened.db)
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(opened.manifest, null, 2))
 
 const m = opened.manifest
+const said = describeManifest(m)
 process.stdout.write([
   `Opened into ${out}`,
-  `  shop      ${m.shopId}`,
-  `  till      ${m.deviceId}, version ${m.appVersion}`,
-  `  made      ${m.madeAt} by ${m.madeBy}`,
+  `  shop      ${said.shop}`,
+  `  till      ${m.deviceId ?? 'not said'}, version ${m.appVersion ?? 'not said'}`,
+  `  made      ${said.made}`,
   `  customers ${m.anonymised ? `left out (${m.customersHidden} replaced)` : 'included'}`,
   m.note ? `  note      ${m.note}` : '',
   '',

@@ -16,6 +16,7 @@ import { loadShop, type Loaded } from './src/load.js'
 import { checkShop, render } from './src/check.js'
 import { findDocument, timeline, renderTimeline } from './src/timeline.js'
 import { diffShops, renderDiff } from './src/diff.js'
+import { describeManifest } from './src/sod.js'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] ?? null : null }
@@ -27,7 +28,7 @@ function heading(shop: Loaded, file: string): string {
   const m = shop.manifest
   return [
     `${file}`,
-    m ? `  shop ${m.shopId}, till ${m.deviceId} on ${m.appVersion}, sent ${m.madeAt} by ${m.madeBy}`
+    m ? `  shop ${describeManifest(m).shop}, till ${m.deviceId ?? 'not said'} on ${m.appVersion ?? 'not said'}, ${describeManifest(m).made}`
       + `${m.anonymised ? ', customers left out' : ''}${m.note ? `\n  "${m.note}"` : ''}` : '',
     `  schema ${shop.schemaFrom}${shop.schemaTo !== shop.schemaFrom ? ` (brought up to ${shop.schemaTo} for these checks)` : ''}`,
     '',
