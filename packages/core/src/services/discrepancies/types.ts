@@ -18,6 +18,7 @@ export type DiscrepancyKind =
   | 'books_unbalanced'
   | 'books_stock'
   | 'books_missing'
+  | 'points_at_nothing'
   | 'sync_dropped'
   | 'sync_set_aside'
 
