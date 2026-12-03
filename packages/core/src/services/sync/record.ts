@@ -120,14 +120,22 @@ export async function applyRecord(
   const joined = record.op === 'upsert' && mine !== undefined
     ? await unionLines(tx, shape, record)
     : { changed: 0, senderLacks: false }
-  /* A union that changed anything, or left this till holding a line the sender
-     lacks, is passed on as this till's -- so it reaches every other till, the
-     sender included. Filed as the sender's, it would never go back to the one
-     till missing it: the release soak's seed 942573511, where a counter's own
-     unsent allocation was relabelled the main's and the main never heard. */
-  const relay = joined.changed > 0 || joined.senderLacks
+  /* A union that left this till holding a line the sender lacks is passed on
+     as this till's -- so it reaches every other till, the sender included.
+     Filed as the sender's, it would never go back to the one till missing it:
+     the release soak's seed 942573511, where a counter's own unsent allocation
+     was relabelled the main's and the main never heard.
+
+     A union that only took the sender's new lines is filed as the sender's,
+     like any row received: it goes on to every other till and not back. It
+     used to be passed on as this till's too, so a counter's own drawer came
+     back from the main as the main's edit, and a counter that had taken more
+     cash since logged it as an edit dropped -- three times in one afternoon
+     on the release-pair test (3 Dec), with nothing actually lost. */
+  const relay = joined.senderLacks
   const passOn = async () => {
     if (relay) await feedApplied(tx, shape.table, record.rowId, 'upsert', deviceId())
+    else if (joined.changed > 0) await feedApplied(tx, shape.table, record.rowId, 'upsert', origin(record, batch))
   }
 
   if (record.op === 'upsert' && record.row !== null && mine !== undefined

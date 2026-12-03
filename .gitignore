@@ -47,3 +47,6 @@ apps/pos/src-tauri/tauri.release.json
 
 # The portal container's secrets (deploy/portal/README.md)
 deploy/portal/*.env
+
+# Older releases unpacked by tools/release-pair.mjs
+.release-pair/
