@@ -1,4 +1,4 @@
-import { eq, gt, and, count, max, sql } from 'drizzle-orm'
+import { eq, gt, and, or, ne, isNull, count, max, sql } from 'drizzle-orm'
 import type { SqlDriver, TxOptions } from '../db/driver.js'
 import { q, schema } from '../db/q.js'
 import { REPLICATED } from '../domain/replicaShape.js'
@@ -118,11 +118,18 @@ export async function feedHead(db: SqlDriver): Promise<number> {
 }
 
 /** How much is waiting. For the screen Phase 3 owes a person. */
-export async function pendingCount(db: SqlDriver, cursor = 0): Promise<number> {
+export async function pendingCount(db: SqlDriver, cursor = 0, notFrom: string | null = null): Promise<number> {
+  /* `notFrom`: the till being counted for. Its own rows, merged here and so in
+     this feed, are never sent back to it (`collectChanges`), so they are not
+     owed to it either. Counted, they made a main say it was not caught up
+     with a counter it had just finished syncing with (4 Dec). */
   const [row] = await q(db)
     .select({ n: count() })
     .from(schema.changeFeed)
-    .where(gt(schema.changeFeed.seq, cursor))
+    .where(notFrom === null
+      ? gt(schema.changeFeed.seq, cursor)
+      : and(gt(schema.changeFeed.seq, cursor),
+        or(isNull(schema.changeFeed.originDevice), ne(schema.changeFeed.originDevice, notFrom))))
   return row?.n ?? 0
 }
 

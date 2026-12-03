@@ -6,6 +6,7 @@ import { outOfDate } from './outOfDate'
 import { lastHookRun } from './backup'
 import { lastCopyRun } from './backupFolder'
 import { lastPackRun, plain } from './reportOut'
+import { appReadiness, readinessBrief } from './readiness'
 
 /*
  * The shop's health, for its supplier: why a sync failed, why a licence will
@@ -52,6 +53,9 @@ export async function appHealth(db: SqlDriver): Promise<Record<string, unknown>>
     }
   })
 
+  // Whether an update could safely start here, for the console (`core/readiness.ts`).
+  const readiness = await settle(async () => readinessBrief(await appReadiness(db)))
+
   const discrepancies = await settle(async () =>
     (await findDiscrepancies(db)).map((d) => ({ kind: d.kind, area: d.area, at: d.at, refs: d.refs.slice(0, 20) })))
 
@@ -60,6 +64,7 @@ export async function appHealth(db: SqlDriver): Promise<Record<string, unknown>>
     clock: { now: new Date().toISOString(), offsetMinutes: -new Date().getTimezoneOffset() },
     licence,
     discrepancies,
+    readiness,
     lastSyncRound: lastRound,
     outOfDate: outOfDate(),
     device: deviceTrouble(),

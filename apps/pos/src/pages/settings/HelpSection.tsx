@@ -6,6 +6,7 @@ import { spokenShop } from '../../core/support'
 import { SendDataCard } from './SendDataCard'
 import { ApplyFixCard } from './ApplyFixCard'
 import { ReadyCard } from './ReadyCard'
+import { ReadyToUpdateCard } from './ReadyToUpdateCard'
 import { appVersion, versionLine, shopLine, type AppVersion } from '../../core/version'
 import { Card, Alert } from '../../ui/components'
 import { Intro } from './parts'
@@ -53,6 +54,8 @@ export function HelpSection() {
       <Intro>For the day something goes wrong, and for whoever is helping you put it right.</Intro>
 
       <ReadyCard />
+
+      <ReadyToUpdateCard />
 
       <Card title="This copy of ShopOS">
         <div className="about-line">

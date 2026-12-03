@@ -75,6 +75,7 @@ export type {
   AvailableUpdate, UpdateSource, UpdateStage, CanInstall, InstallRefusal,
 } from '../services/update.js'
 export { releaseDecision, readTarget, shortShopId } from '../domain/updateTarget.js'
+export { readyToUpdate, type Readiness, type ReadinessItem } from '../services/readiness.js'
 export { noteDataForSupport } from '../services/support.js'
 export { checkPack, applyPack, type PackCheck, type ApplyResult, type RepairPreview } from '../services/repair.js'
 export { verifyPack, readPackUnverified, type Pack, type Repair, type PackFailure } from '../domain/repairPack.js'

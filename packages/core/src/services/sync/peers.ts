@@ -142,7 +142,7 @@ export async function listPeers(db: SqlDriver): Promise<PeerHealth[]> {
       ...peer,
       label: counterOf.get(peer.deviceId) ?? peer.label ?? null,
       needsPairing: secret === null,
-      waiting: await pendingCount(db, myCursor),
+      waiting: await pendingCount(db, myCursor, peer.deviceId),
       /* Zero, not negative: a head from a handshake that has since been
          overtaken by rows this till pulled would otherwise read as owing
          somebody a negative number of bills. */
