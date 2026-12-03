@@ -17,6 +17,15 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.8.5': {
+    title: 'No more false “edit dropped” warnings between counters',
+    points: [
+      'Several counters: a counter that takes cash between syncs no longer shows “an edit is being dropped” on the Problems page for its own drawer. Nothing was ever lost; the warning was wrong.',
+      'Update the main till first: the fix works once the main runs this version.',
+      'On the main till, Sync, Catch up now: it now says the other tills come to it every 15 seconds, instead of “Nothing to sync with yet”.',
+      'Tills on 0.8.4, 0.8.3, 0.8.2, 0.8.1, 0.8.0 and 0.7.0 keep syncing with this version while you update them one by one.',
+    ],
+  },
   '0.8.4': {
     title: 'Bill from the keyboard, and print only when asked',
     points: [
