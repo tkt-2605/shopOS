@@ -3,6 +3,7 @@ import { businessDate } from '../dates.js'
 import { writeAudit } from '../integrity/audit.js'
 import { requirePermission } from '../integrity/permissions.js'
 import { getSetting, setSetting } from './settings.js'
+import { BOOKS_CLOSED_TOTALS, closedTotals } from './books/closedTotals.js'
 
 /**
  * Books closed through a date.
@@ -98,6 +99,11 @@ export async function closeBooks(
        merges between tills by its revision, and a delete is a tombstone some
        other till's older copy could outlive. */
     await setSetting(tx, BOOKS_CLOSED_THROUGH, input.through ?? '', now.toISOString())
+    /* What the closed period held, kept beside the date, so a till's bills that
+       arrive dated inside it later are told (`books/closedTotals.ts`). */
+    await setSetting(tx, BOOKS_CLOSED_TOTALS,
+      input.through === null ? '' : JSON.stringify(await closedTotals(tx, input.through, now.toISOString())),
+      now.toISOString())
     await writeAudit(tx, { actorId: input.actorId }, {
       entity: 'settings', entityId: BOOKS_CLOSED_THROUGH, action: 'update',
       before: { closed_through: before }, after: { closed_through: input.through },

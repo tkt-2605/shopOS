@@ -8,6 +8,7 @@ import {
 } from './discrepancies/checks.js'
 import { handedBackTwice } from './discrepancies/handedBackTwice.js'
 import { pointsAtNothing } from './discrepancies/pointsAtNothing.js'
+import { closedBooksChanged } from './discrepancies/closedBooksChanged.js'
 import type { Discrepancy } from './discrepancies/types.js'
 import { withRemedies } from './discrepancies/remedies.js'
 export { applyRemedy, type RemedyResult } from './discrepancies/remedies.js'
@@ -33,7 +34,7 @@ const ORDER: Record<Discrepancy['area'], number> = { money: 0, stock: 1, books: 
 /** Everything that does not add up right now, seen or not. */
 export async function findDiscrepancies(db: SqlDriver): Promise<Discrepancy[]> {
   const found: Discrepancy[] = []
-  for (const check of [refundedTwice, refundedAndCancelled, paidTwice, advanceSpentTwice, pointsSpentTwice, correctedTwice, handedBackTwice, countedTwice, supplierOverpaid, orderBilledTwice, soldBelowZero, overCreditLimit, figuresLeft, theBooks, pointsAtNothing, syncLeftovers]) {
+  for (const check of [refundedTwice, refundedAndCancelled, paidTwice, advanceSpentTwice, pointsSpentTwice, correctedTwice, handedBackTwice, countedTwice, supplierOverpaid, orderBilledTwice, soldBelowZero, overCreditLimit, figuresLeft, theBooks, closedBooksChanged, pointsAtNothing, syncLeftovers]) {
     found.push(...await check(db))
   }
   found.sort((a, b) => ORDER[a.area] - ORDER[b.area] || (b.at ?? '').localeCompare(a.at ?? ''))
