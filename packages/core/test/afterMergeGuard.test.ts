@@ -37,3 +37,16 @@ describe('after a merge', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('the kinds of document the books know', () => {
+  it('registers every voucher type, each with its builder and its missing-from-the-books query', async () => {
+    await import('../src/index.js')
+    const { voucherKinds } = await import('../src/services/ledger/kinds.js')
+    const kinds = voucherKinds()
+    expect(kinds.map((k) => k.type).sort()).toEqual(
+      ['bill', 'cash_payout', 'cash_session', 'payment', 'sales_return', 'stock_entry', 'supplier_opening'])
+    for (const k of kinds) expect(k.missing, k.type).toMatch(new RegExp(`^SELECT '${k.type}' AS type`))
+    expect(kinds.filter((k) => k.reversalStock).map((k) => k.reversalStock).sort())
+      .toEqual(['bill_reversal', 'sales_return_reversal', 'stock_entry_reversal'])
+  })
+})

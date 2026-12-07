@@ -3,6 +3,7 @@ import { q, schema } from '../db/q.js'
 import { UnbalancedPostingError } from '../domain/ledger.js'
 import { postGl, reverseGl } from './ledger/post.js'
 import { build, reversalStockVoucher, stockValueOf, type VoucherType } from './ledger/vouchers.js'
+import { voucherKinds } from './ledger/kinds.js'
 
 /*
  * The general ledger, as the services see it: post a document, reverse one,
@@ -37,51 +38,10 @@ export async function reverseVoucherGl(tx: SqlDriver, type: VoucherType, id: str
 }
 
 /** A document that should have entries: submitted, or cancelled (which needs its reversal too). */
-const POSTED_OR_CANCELLED = (alias: string, type: string) => `
-  ${alias}.docstatus IN (1, 2)
-  AND (NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = '${type}' AND g.voucher_id = ${alias}.id AND g.is_reversal = 0)
-    OR (${alias}.docstatus = 2 AND NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = '${type}' AND g.voucher_id = ${alias}.id AND g.is_reversal = 1)))`
-
-/*
- * raw: one select per kind of document, each joined against the ledger by its
- * own key. The voucher types are `VoucherType`.
- */
-const MISSING: Record<VoucherType, string> = {
-  bill: `SELECT 'bill' AS type, b.id, b.docstatus, b.posting_date AS at FROM bills b
-              WHERE ${POSTED_OR_CANCELLED('b', 'bill')}`,
-  sales_return: `SELECT 'sales_return' AS type, r.id, r.docstatus, r.posting_date AS at FROM sales_returns r
-              WHERE ${POSTED_OR_CANCELLED('r', 'sales_return')}`,
-  payment: `SELECT 'payment' AS type, p.id, p.docstatus, p.posting_date AS at FROM payment_entries p
-              WHERE NOT EXISTS (SELECT 1 FROM sales_returns r WHERE r.credit_note_id = p.id)
-                AND ${POSTED_OR_CANCELLED('p', 'payment')}`,
-  /* An entry worth nothing -- goods received with no cost, no bill and no tax --
-     has no lines to post (`postGl` writes none for an all-zero voucher), so it
-     is not missing from the books. The stock ledger says what it was worth, not
-     the cost typed: goods going out at no typed cost leave at the shelf's. */
-  stock_entry: `SELECT 'stock_entry' AS type, e.id, e.docstatus, e.posting_date AS at FROM stock_entries e
-              WHERE ${POSTED_OR_CANCELLED('e', 'stock_entry')}
-                AND (e.invoice_total <> 0 OR e.round_off <> 0
-                  OR COALESCE((SELECT SUM(l.value_change) FROM stock_ledger l
-                                WHERE l.voucher_type = 'stock_entry' AND l.voucher_id = e.id), 0) <> 0
-                  OR EXISTS (SELECT 1 FROM stock_entry_items i WHERE i.entry_id = e.id
-                              AND (i.cgst_amount <> 0 OR i.sgst_amount <> 0 OR i.igst_amount <> 0 OR i.cess_amount <> 0)))`,
-  cash_session: `SELECT 'cash_session' AS type, s.id, 1 AS docstatus, s.closed_at AS at FROM cash_sessions s
-              WHERE s.closed_at IS NOT NULL AND COALESCE(s.variance, 0) <> 0
-                AND NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = 'cash_session' AND g.voucher_id = s.id)`,
-  supplier_opening: `SELECT 'supplier_opening' AS type, s.id, 1 AS docstatus, COALESCE(s.opening_as_of, s.created_at) AS at
-               FROM suppliers s
-              WHERE (CASE WHEN s.opening_as_of IS NULL THEN 0 ELSE s.opening_balance END)
-                 <> COALESCE((SELECT SUM(g.credit) - SUM(g.debit) FROM gl_entries g
-                               WHERE g.voucher_type = 'supplier_opening' AND g.account = 'creditors'
-                                 AND g.party_id = s.id), 0)`,
-  cash_payout: `SELECT 'cash_payout' AS type, m.id, 1 AS docstatus, m.created_at AS at FROM cash_movements m
-              WHERE m.source_type = 'expense'
-                AND NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = 'cash_payout' AND g.voucher_id = m.id)`,
-}
-
 async function findMissing(db: SqlDriver): Promise<{ type: VoucherType; id: string; docstatus: number }[]> {
   const found: { type: VoucherType; id: string; docstatus: number; at: string }[] = []
-  for (const select of Object.values(MISSING)) {
+  // Each kind of document says how its own missing ones are found (`ledger/kinds.ts`).
+  for (const select of voucherKinds().map((k) => k.missing)) {
     found.push(...await db.query<{ type: VoucherType; id: string; docstatus: number; at: string }>(select))
   }
   return found.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))

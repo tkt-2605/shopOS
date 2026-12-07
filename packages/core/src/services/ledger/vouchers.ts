@@ -2,7 +2,7 @@ import type { SqlDriver } from '../../db/driver.js'
 import { businessDate } from '../../dates.js'
 import { OPENING_ADVANCE_REF } from '../../domain/credit.js'
 import { credit, debit, tenderAccount, type AccountKey, type GlLine, type GlParty } from '../../domain/ledger.js'
-import type { Voucher } from './post.js'
+import { voucherKind, kindOf, type Built } from './kinds.js'
 
 /*
  * What each kind of document posts.
@@ -19,10 +19,7 @@ import type { Voucher } from './post.js'
 export type VoucherType =
   | 'bill' | 'sales_return' | 'payment' | 'stock_entry' | 'cash_session' | 'cash_payout' | 'supplier_opening'
 
-export interface Built {
-  voucher: Voucher
-  lines: GlLine[]
-}
+export type { Built } from './kinds.js'
 
 /** What the stock ledger says a voucher's movements were worth, signed: in is positive. */
 export async function stockValueOf(tx: SqlDriver, voucherType: string, voucherId: string): Promise<number> {
@@ -257,19 +254,54 @@ async function supplierOpeningLines(tx: SqlDriver, supplierId: string): Promise<
   }
 }
 
-export async function build(tx: SqlDriver, type: VoucherType, id: string): Promise<Built | null> {
-  switch (type) {
-    case 'supplier_opening': return supplierOpeningLines(tx, id)
-    case 'bill': return billLines(tx, id)
-    case 'sales_return': return returnLines(tx, id)
-    case 'payment': return paymentLines(tx, id)
-    case 'stock_entry': return stockEntryLines(tx, id)
-    case 'cash_session': return cashSessionLines(tx, id)
-    case 'cash_payout': return payoutLines(tx, id)
-  }
+/** The entries a document posts, by its kind (`kinds.ts`), or null for a kind not registered. */
+export async function build(tx: SqlDriver, type: string, id: string): Promise<Built | null> {
+  const kind = kindOf(type)
+  return kind ? kind.build(tx, id) : null
 }
 
 /** The stock-ledger voucher a document's reversing movements are written under, if it moves stock. */
-export function reversalStockVoucher(type: VoucherType): string | null {
-  return type === 'bill' || type === 'sales_return' || type === 'stock_entry' ? `${type}_reversal` : null
+export function reversalStockVoucher(type: string): string | null {
+  return kindOf(type)?.reversalStock ?? null
 }
+
+/* ── the kinds the books know ─────────────────────────────────────────────
+   Each with how it posts, how one missing from the books is found, and where
+   its reversal moves stock. raw: each missing-select joins the ledger by its
+   own key. */
+
+const POSTED_OR_CANCELLED = (alias: string, type: string) => `
+  ${alias}.docstatus IN (1, 2)
+  AND (NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = '${type}' AND g.voucher_id = ${alias}.id AND g.is_reversal = 0)
+    OR (${alias}.docstatus = 2 AND NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = '${type}' AND g.voucher_id = ${alias}.id AND g.is_reversal = 1)))`
+
+voucherKind({ type: 'bill', build: billLines, reversalStock: 'bill_reversal', missing: `SELECT 'bill' AS type, b.id, b.docstatus, b.posting_date AS at FROM bills b
+              WHERE ${POSTED_OR_CANCELLED('b', 'bill')}` })
+voucherKind({ type: 'sales_return', build: returnLines, reversalStock: 'sales_return_reversal', missing: `SELECT 'sales_return' AS type, r.id, r.docstatus, r.posting_date AS at FROM sales_returns r
+              WHERE ${POSTED_OR_CANCELLED('r', 'sales_return')}` })
+voucherKind({ type: 'payment', build: paymentLines, missing: `SELECT 'payment' AS type, p.id, p.docstatus, p.posting_date AS at FROM payment_entries p
+              WHERE NOT EXISTS (SELECT 1 FROM sales_returns r WHERE r.credit_note_id = p.id)
+                AND ${POSTED_OR_CANCELLED('p', 'payment')}` })
+/* An entry worth nothing -- goods received with no cost, no bill and no tax --
+   has no lines to post (`postGl` writes none for an all-zero voucher), so it
+   is not missing from the books. The stock ledger says what it was worth, not
+   the cost typed: goods going out at no typed cost leave at the shelf's. */
+voucherKind({ type: 'stock_entry', build: stockEntryLines, reversalStock: 'stock_entry_reversal', missing: `SELECT 'stock_entry' AS type, e.id, e.docstatus, e.posting_date AS at FROM stock_entries e
+              WHERE ${POSTED_OR_CANCELLED('e', 'stock_entry')}
+                AND (e.invoice_total <> 0 OR e.round_off <> 0
+                  OR COALESCE((SELECT SUM(l.value_change) FROM stock_ledger l
+                                WHERE l.voucher_type = 'stock_entry' AND l.voucher_id = e.id), 0) <> 0
+                  OR EXISTS (SELECT 1 FROM stock_entry_items i WHERE i.entry_id = e.id
+                              AND (i.cgst_amount <> 0 OR i.sgst_amount <> 0 OR i.igst_amount <> 0 OR i.cess_amount <> 0)))` })
+voucherKind({ type: 'cash_session', build: cashSessionLines, missing: `SELECT 'cash_session' AS type, s.id, 1 AS docstatus, s.closed_at AS at FROM cash_sessions s
+              WHERE s.closed_at IS NOT NULL AND COALESCE(s.variance, 0) <> 0
+                AND NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = 'cash_session' AND g.voucher_id = s.id)` })
+voucherKind({ type: 'supplier_opening', build: supplierOpeningLines, missing: `SELECT 'supplier_opening' AS type, s.id, 1 AS docstatus, COALESCE(s.opening_as_of, s.created_at) AS at
+               FROM suppliers s
+              WHERE (CASE WHEN s.opening_as_of IS NULL THEN 0 ELSE s.opening_balance END)
+                 <> COALESCE((SELECT SUM(g.credit) - SUM(g.debit) FROM gl_entries g
+                               WHERE g.voucher_type = 'supplier_opening' AND g.account = 'creditors'
+                                 AND g.party_id = s.id), 0)` })
+voucherKind({ type: 'cash_payout', build: payoutLines, missing: `SELECT 'cash_payout' AS type, m.id, 1 AS docstatus, m.created_at AS at FROM cash_movements m
+              WHERE m.source_type = 'expense'
+                AND NOT EXISTS (SELECT 1 FROM gl_entries g WHERE g.voucher_type = 'cash_payout' AND g.voucher_id = m.id)` })

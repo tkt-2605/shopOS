@@ -109,12 +109,12 @@ describe('rows that point at nothing', () => {
   })
 
   it('knows where every kind of ledger voucher points', async () => {
-    /* `ledger/vouchers.ts` names every voucher type a ledger line can carry. A
-       new type there without a line here would be passed over as unknown,
+    /* `ledger/kinds.ts` registers every voucher type a ledger line can carry.
+       A new type there without a line here would be passed over as unknown,
        silently, which is the one way this check can go blind. */
-    const { readFileSync } = await import('node:fs')
-    const src = readFileSync(new URL('../src/services/ledger/vouchers.ts', import.meta.url), 'utf8')
-    const types = [...src.matchAll(/case '([a-z_]+)': return/g)].map((m) => m[1]!)
+    await import('../src/index.js')
+    const { voucherKinds } = await import('../src/services/ledger/kinds.js')
+    const types = voucherKinds().map((k) => k.type)
     expect(types.length).toBeGreaterThan(5)
     const glVouchers = LOOSE_LINKS.find((l) => l.from === 'gl_entries' && l.column === 'voucher_id')!
     expect(types.filter((t) => !(t in glVouchers.to))).toEqual([])
