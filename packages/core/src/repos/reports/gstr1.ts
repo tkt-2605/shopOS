@@ -61,11 +61,11 @@ export async function gstr1(db: SqlDriver, range: { from: string; to: string }):
   /* Table 12 is net of returns, so the goods that came back are read the same
      way, dated by the return, and counted against what went out. */
   const hsn = await db.query<{
-    hsn: string; description: string; unit: string; rate: number; registered: number
+    hsn: string; description: string; unit: string; uqc: string | null; rate: number; registered: number
     qty: number; value: number; taxable: number; igst: number; cgst: number; sgst: number; cess: number
   }>(
     `SELECT COALESCE(TRIM(bi.hsn_code), '') AS hsn, MIN(bi.product_name) AS description,
-            p.base_unit AS unit, bi.tax_rate_bp AS rate,
+            p.base_unit AS unit, p.uqc AS uqc, bi.tax_rate_bp AS rate,
             (COALESCE(TRIM(b.customer_gstin), '') <> '') AS registered,
             SUM(bi.base_qty) AS qty, SUM(bi.line_total) AS value, SUM(bi.taxable_value) AS taxable,
             SUM(bi.igst_amount) AS igst, SUM(bi.cgst_amount) AS cgst,
@@ -74,9 +74,9 @@ export async function gstr1(db: SqlDriver, range: { from: string; to: string }):
        JOIN bills b ON b.id = bi.bill_id
        JOIN products p ON p.id = bi.product_id
       WHERE b.docstatus = 1 AND b.kind = 'sale' AND b.posting_date BETWEEN ? AND ?
-      GROUP BY hsn, p.base_unit, bi.tax_rate_bp, registered
+      GROUP BY hsn, p.base_unit, p.uqc, bi.tax_rate_bp, registered
       UNION ALL
-     SELECT COALESCE(TRIM(ri.hsn_code), ''), MIN(p.name), p.base_unit, ri.tax_rate_bp,
+     SELECT COALESCE(TRIM(ri.hsn_code), ''), MIN(p.name), p.base_unit, p.uqc, ri.tax_rate_bp,
             (COALESCE(TRIM(b.customer_gstin), '') <> ''),
             -SUM(ri.base_qty), -SUM(ri.refund_amount), -SUM(ri.taxable_value),
             -SUM(ri.igst_amount), -SUM(ri.cgst_amount), -SUM(ri.sgst_amount), -SUM(ri.cess_amount)
@@ -85,7 +85,7 @@ export async function gstr1(db: SqlDriver, range: { from: string; to: string }):
        JOIN bills b ON b.id = r.bill_id
        JOIN products p ON p.id = ri.product_id
       WHERE r.docstatus = 1 AND r.posting_date BETWEEN ? AND ?
-      GROUP BY COALESCE(TRIM(ri.hsn_code), ''), p.base_unit, ri.tax_rate_bp, (COALESCE(TRIM(b.customer_gstin), '') <> '')`,
+      GROUP BY COALESCE(TRIM(ri.hsn_code), ''), p.base_unit, p.uqc, ri.tax_rate_bp, (COALESCE(TRIM(b.customer_gstin), '') <> '')`,
     [...period, ...period],
   )
 
@@ -120,7 +120,7 @@ export async function gstr1(db: SqlDriver, range: { from: string; to: string }):
       taxable: n.taxable as Money, igst: n.igst as Money, cgst: n.cgst as Money, sgst: n.sgst as Money, cess: n.cess as Money,
     })),
     hsn: hsn.map((h): HsnMovement => ({
-      hsn: h.hsn, description: h.description, unit: h.unit, rateBp: h.rate, registered: h.registered === 1,
+      hsn: h.hsn, description: h.description, unit: h.unit, uqc: h.uqc, rateBp: h.rate, registered: h.registered === 1,
       qty: h.qty, value: h.value as Money, taxable: h.taxable as Money,
       igst: h.igst as Money, cgst: h.cgst as Money, sgst: h.sgst as Money, cess: h.cess as Money,
     })),

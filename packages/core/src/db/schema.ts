@@ -190,6 +190,8 @@ export const products = sqliteTable('products', {
   familyPrice: integer('family_price'),
   /** The shop's own fields (091): JSON, keyed by `custom_fields.id`. */
   extra: text(),
+  /** GSTN's Unit Quantity Code for the base unit (092); null is the guess from its name. */
+  uqc: text(),
 }, (table) => [
   index('idx_products_parent').on(table.parentProductId),
   index('idx_products_reorder').on(table.reorderLevel),

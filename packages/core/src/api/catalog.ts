@@ -63,3 +63,4 @@ export type {
 export { labelsHtml, LAYOUTS as LABEL_LAYOUTS } from '../domain/labels.js'
 export type { LabelLayout, LabelItem, Labels } from '../domain/labels.js'
 export { barcodeFor } from '../domain/barcode.js'
+export { setItemUqc } from '../services/itemUqc.js'

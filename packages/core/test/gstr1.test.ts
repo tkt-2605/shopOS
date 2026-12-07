@@ -172,3 +172,20 @@ describe('a month of real bills', () => {
 })
 
 void paise
+
+describe('an item’s official unit (092)', () => {
+  it('is the guess from its unit until the shop sets one, and then the one it set', async () => {
+    const { setItemUqc } = await import('../src/services/itemUqc.js')
+    const paper = await makeProduct(fx.db, { name: 'A4 paper', baseRate: rupees(118), taxRateBp: 1200 })
+    await fx.db.execute(`UPDATE products SET hsn_code = '48025690', base_unit = 'ream' WHERE id = ?`, [paper])
+    await sell(paper, 3)
+    const unitOf = async () => (await gstr1(fx.db, { from: '2026-06-01', to: '2026-06-30' })).hsnB2c.find((h) => h.hsn === '48025690')!.uqc
+    expect(await unitOf()).toBe('OTH')
+
+    expect(await setItemUqc(fx.db, { actorId: fx.adminId }, paper, 'pac')).toEqual({ ok: true })
+    expect(await unitOf()).toBe('PAC')
+    expect(await setItemUqc(fx.db, { actorId: fx.adminId }, paper, 'REAM')).toEqual({ ok: false, code: 'NOT_A_UQC' })
+    await setItemUqc(fx.db, { actorId: fx.adminId }, paper, null)
+    expect(await unitOf()).toBe('OTH')
+  })
+})

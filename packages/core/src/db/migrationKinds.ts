@@ -211,6 +211,8 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
   /* A new table and a nullable column on four: a till below it skips the
      definitions, and sync leaves a column a row does not carry as it was. */
   [91, '091_fields_of_the_shops_own.sql', 'additive'],
+  /* A nullable column: empty is the guess every item has had. */
+  [92, '092_an_items_official_unit.sql', 'additive'],
 ]
 
 /**

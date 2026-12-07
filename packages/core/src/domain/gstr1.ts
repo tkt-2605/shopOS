@@ -62,8 +62,10 @@ export interface NoteRate {
 export interface HsnMovement {
   hsn: string
   description: string
-  /** The item's counting unit, which becomes the UQC. */
+  /** The item's counting unit, which becomes the UQC when the shop has not set one. */
   unit: string
+  /** The code the shop set for the item (092), or null for the guess from `unit`. */
+  uqc?: string | null
   rateBp: number
   registered: boolean
   /** In base units, scaled x10^4 like every quantity here. */
@@ -132,6 +134,15 @@ export interface Gstr1 {
 export function b2clThreshold(invoiceDate: string): Money {
   return (invoiceDate >= '2024-08-01' ? 10_000_000 : 25_000_000) as Money
 }
+
+/** GSTN's Unit Quantity Codes, as the portal lists them. */
+export const UQC_CODES = [
+  'BAG', 'BAL', 'BDL', 'BKL', 'BOU', 'BOX', 'BTL', 'BUN', 'CAN', 'CBM', 'CCM', 'CMS', 'CTN', 'DOZ', 'DRM',
+  'GGK', 'GMS', 'GRS', 'GYD', 'KGS', 'KLR', 'KME', 'LTR', 'MLT', 'MTR', 'MTS', 'NOS', 'OTH', 'PAC', 'PCS',
+  'PRS', 'QTL', 'ROL', 'SET', 'SQF', 'SQM', 'SQY', 'TBS', 'TGM', 'THD', 'TON', 'TUB', 'UGS', 'UNT', 'YDS',
+] as const
+
+export const isUqc = (code: string): boolean => (UQC_CODES as readonly string[]).includes(code)
 
 /**
  * A counting unit as GSTN's Unit Quantity Code. Anything not recognised is
@@ -235,7 +246,7 @@ export function buildGstr1(input: {
 function hsnRows(movements: HsnMovement[]): HsnRow[] {
   const rows = new Map<string, HsnRow>()
   for (const m of movements) {
-    const uqc = uqcFor(m.unit)
+    const uqc = m.uqc ?? uqcFor(m.unit)
     const key = `${m.hsn}|${m.rateBp}|${uqc}`
     const row = rows.get(key) ?? {
       hsn: m.hsn, description: m.description, uqc, qty: 0, value: 0 as Money, rateBp: m.rateBp,
