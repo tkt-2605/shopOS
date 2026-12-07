@@ -422,6 +422,8 @@ export const bills = sqliteTable('bills', {
   reverseCharge: integer('reverse_charge').default(0).notNull(),
   /** The shop's own fields (091): JSON, keyed by `custom_fields.id`. */
   extra: text(),
+  /** The day a bill on credit is to be paid (093), YYYY-MM-DD; null is none. */
+  dueDate: text('due_date'),
 }, (table) => [
   index('idx_bills_ledger').on(table.kind, table.docstatus, table.postingDate),
   index('idx_bills_converted').on(table.convertedFrom),
@@ -473,6 +475,8 @@ function saleLine() {
     cessAmount: money('cess_amount').default(ZERO).notNull(),
     /** Whether `rate` was quoted with GST in it (063). `line_total` always is. */
     rateIncludesTax: integer('rate_includes_tax').default(1).notNull(),
+    /** Goods given free on the line (093), in sale units like `qty`; nothing is charged for them. */
+    freeQty: qtyCol('free_qty').default(QTY_ZERO).notNull(),
   }
 }
 
@@ -643,6 +647,8 @@ export const stockEntryItems = sqliteTable('stock_entry_items', {
   entryId: text('entry_id').notNull().references(() => stockEntries.id, { onDelete: 'cascade' }),
   productId: text('product_id').notNull().references(() => products.id),
   qty: qtyCol().notNull(),
+  /** Goods received free on the line (093); the cost is on `qty`. */
+  freeQty: qtyCol('free_qty').default(QTY_ZERO).notNull(),
   unitCost: money('unit_cost').default(ZERO).notNull(),
   /* The supplier's GST on the line's cost (065). The cost stays before tax. */
   taxRateBp: integer('tax_rate_bp').default(0).notNull(),

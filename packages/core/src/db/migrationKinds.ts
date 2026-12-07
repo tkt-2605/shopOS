@@ -213,6 +213,8 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
   [91, '091_fields_of_the_shops_own.sql', 'additive'],
   /* A nullable column: empty is the guess every item has had. */
   [92, '092_an_items_official_unit.sql', 'additive'],
+  /* A nullable date and a quantity defaulted to none: see REVIEWED_DEFAULTS. */
+  [93, '093_due_dates_and_free_goods.sql', 'additive'],
 ]
 
 /**
@@ -223,6 +225,13 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
  * by calling the migration breaking instead.
  */
 export const REVIEWED_DEFAULTS: Readonly<Record<string, string>> = {
+  '093_due_dates_and_free_goods.sql:bill_items.free_qty':
+    'A till below 093 has no free goods to give, so every line it writes has none. Nothing relays such a line '
+    + 'back over one that has free goods: the main updates first (MAIN_BEHIND) and a till sends the main only what it lacks.',
+  '093_due_dates_and_free_goods.sql:document_items.free_qty':
+    'As bill_items.free_qty: a till below 093 cannot give goods free on an order line.',
+  '093_due_dates_and_free_goods.sql:stock_entry_items.free_qty':
+    'As bill_items.free_qty: a till below 093 cannot record goods received free.',
   '090_stock_has_a_place.sql:stock_ledger.location_id':
     'Shop is the only place there is: every movement a till below 090 relays happened there. '
     + 'The release that adds a second place raises the floor past 090 before any stock can be written elsewhere.',
