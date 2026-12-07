@@ -60,3 +60,6 @@ export { exportCatalogue } from '../services/catalogueExport.js'
 export type {
   ImportPlan, PlannedRow, ImportResult, CatalogueImportResult, ImportAction, RowProblem,
 } from '../services/import.js'
+export { labelsHtml, LAYOUTS as LABEL_LAYOUTS } from '../domain/labels.js'
+export type { LabelLayout, LabelItem, Labels } from '../domain/labels.js'
+export { barcodeFor } from '../domain/barcode.js'

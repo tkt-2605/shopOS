@@ -20,6 +20,7 @@ import { ExpiringCard } from './inventory/Batches'
 import { ItemPage, type ItemTab } from './inventory/ItemPage'
 import { NewItem } from './inventory/NewItem'
 import { familyRows } from './inventory/familyRows'
+import { LabelsDialog } from './inventory/LabelsDialog'
 
 /**
  * Every item, and the way into each one.
@@ -46,7 +47,9 @@ export default function Inventory() {
   const [browsing, setBrowsing] = useState('')
   const [ladders, setLadders] = useState<Map<string, Ladder.Rung[]>>(new Map())
   const [priceListId, setPriceListId] = useState('')
-  /** The items ticked for removing, by id: kept across searches, so a shop can gather them from several. */
+  /** Items to print labels for, once the ticked ones are fetched. */
+  const [labelling, setLabelling] = useState<ProductListItem[] | null>(null)
+  /** The items ticked for labels or removing, by id: kept across searches, so a shop can gather them from several. */
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   /** Out-of-use items are a list of their own: on the main one they were rows nobody can sell. */
   const [retiredOnly, setRetiredOnly] = useState(false)
@@ -55,7 +58,7 @@ export default function Inventory() {
 
   const canWrite = Permissions.can(user.permissions, 'product', 'write')
   const canDelete = Permissions.can(user.permissions, 'product', 'delete')
-  const ticking = canDelete && selecting
+  const ticking = selecting
   const costs = useCostHints(db, rows)
   const [costMode, setCostMode] = useGstMode(COST_ENTRY) // the item page's and Stock In's switch
 
@@ -285,24 +288,25 @@ export default function Inventory() {
         </div>
         <div className="toolbar-group end">
         <button className="btn" onClick={() => void checkStock()}>Check stock integrity</button>
-        {canDelete && (
-          <button className="btn" onClick={() => { setSelecting((on) => !on); setChosen(new Set()) }}>
-            {selecting ? 'Done' : 'Select'}
-          </button>
-        )}
+        <button className="btn" onClick={() => { setSelecting((on) => !on); setChosen(new Set()) }}>
+          {selecting ? 'Done' : 'Select'}
+        </button>
         {canWrite && <CatalogueFile onDone={refresh} />}
         {canWrite && <button className="btn primary" onClick={() => setAdding(true)}>Add item</button>}
         </div>
       </div>
 
       {features.batchExpiry && <ExpiringCard />}
+      {labelling && <LabelsDialog items={labelling} onClose={() => setLabelling(null)} />}
 
       {ticking && (
         <div className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px' }}>
-          <span>{chosen.size === 0 ? 'Tick the items to remove' : chosen.size === 1 ? '1 item ticked' : `${chosen.size} items ticked`}</span>
+          <span>{chosen.size === 0 ? (canDelete ? 'Tick items for labels or to remove' : 'Tick items for labels') : chosen.size === 1 ? '1 item ticked' : `${chosen.size} items ticked`}</span>
           <span style={{ flex: 1 }} />
           {chosen.size > 0 && <button className="btn sm" onClick={() => setChosen(new Set())}>Clear</button>}
-          <button className="btn sm danger" disabled={chosen.size === 0} onClick={() => void removeChosen()}>Remove…</button>
+          <button className="btn sm" disabled={chosen.size === 0}
+            onClick={() => void productsByIds(db, [...chosen]).then((found) => setLabelling(found.filter((p) => p.isActive)))}>Print labels…</button>
+          {canDelete && <button className="btn sm danger" disabled={chosen.size === 0} onClick={() => void removeChosen()}>Remove…</button>}
         </div>
       )}
 
