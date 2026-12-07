@@ -4,6 +4,7 @@ import { q, schema } from '../db/q.js'
 import { ZERO } from '../money.js'
 import { SUBMITTED } from '../integrity/docstatus.js'
 import { writeAudit, type AuditContext } from '../integrity/audit.js'
+import { requirePermission } from '../integrity/permissions.js'
 import { getSetting, setSetting } from './settings.js'
 import type { Rounding } from '../domain/billTotals.js'
 import { defaultScheme, isTaxScheme, type TaxScheme } from '../domain/taxScheme.js'
@@ -138,6 +139,9 @@ export async function setFeature(
   key: FeatureKey,
   on: boolean,
 ): Promise<void> {
+  /* The shop's rules: who may change them is Settings' write, checked here
+     and not only by the screen that offers it. */
+  await requirePermission(db, ctx.actorId, 'settings', 'write')
   const before = await getSetting(db, SETTING[key])
   const after = on ? 'on' : 'off'
   if (before === after) return
@@ -194,6 +198,7 @@ export async function setStockPolicy(
   ctx: AuditContext & { actorId: string },
   policy: StockPolicy,
 ): Promise<void> {
+  await requirePermission(db, ctx.actorId, 'settings', 'write')
   const before = await loadStockPolicy(db)
   if (before === policy) return
 
@@ -234,6 +239,7 @@ export async function setRounding(
   ctx: AuditContext & { actorId: string },
   rule: Rounding,
 ): Promise<void> {
+  await requirePermission(db, ctx.actorId, 'settings', 'write')
   const before = await loadRounding(db)
   if (before === rule) return
 
@@ -310,6 +316,7 @@ export async function setTaxScheme(
   ctx: AuditContext & { actorId: string },
   scheme: TaxScheme,
 ): Promise<void> {
+  await requirePermission(db, ctx.actorId, 'settings', 'write')
   const before = await loadTaxScheme(db)
   const answered = await taxSchemeAnswered(db)
   // Written even when it matches what was derived: answering the question is
