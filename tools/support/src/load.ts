@@ -23,12 +23,20 @@ export interface Loaded {
   manifest: Manifest | null
   schemaFrom: number
   schemaTo: number
+  /**
+   * Brings the copy up to this code's schema, when `loadShop` was asked to
+   * leave it as it came (`bringUp: false`) -- the preflight reads it first at
+   * the schema the shop has. Does nothing once done.
+   */
+  bringUp: () => Promise<void>
   close: () => Promise<void>
 }
 
 export const DEFAULT_KEY = join(homedir(), '.shopos', 'support-key.json')
 
-export async function loadShop(input: string, opts: { key?: string | undefined } = {}): Promise<Loaded> {
+export async function loadShop(
+  input: string, opts: { key?: string | undefined; bringUp?: boolean } = {},
+): Promise<Loaded> {
   if (!existsSync(input)) throw new Error(`There is nothing at ${input}.`)
   const work = mkdtempSync(join(tmpdir(), 'shopos-support-'))
   const path = join(work, 'shop.db')
@@ -53,10 +61,14 @@ export async function loadShop(input: string, opts: { key?: string | undefined }
 
   const db = openDatabase(path)
   const schemaFrom = await currentVersion(db)
-  await migrate(db, MIGRATIONS)
-  const schemaTo = await currentVersion(db)
-  return {
-    db, path, manifest, schemaFrom, schemaTo,
+  const loaded: Loaded = {
+    db, path, manifest, schemaFrom, schemaTo: schemaFrom,
+    bringUp: async () => {
+      await migrate(db, MIGRATIONS)
+      loaded.schemaTo = await currentVersion(db)
+    },
     close: async () => { await db.close(); rmSync(work, { recursive: true, force: true }) },
   }
+  if (opts.bringUp !== false) await loaded.bringUp()
+  return loaded
 }

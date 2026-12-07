@@ -5,6 +5,7 @@
  *   npx tsx tools/support/support.ts check <file>                 every check, as a page
  *   npx tsx tools/support/support.ts timeline <file> --doc <no>   everything that touched one document
  *   npx tsx tools/support/support.ts diff <file> <file>           why two tills disagree
+ *   npx tsx tools/support/support.ts preflight <file>             this build's update on a copy: GREEN or RED
  *
  * <file> is a `.sod` a till sent (opened with `--key`, default
  * `~/.shopos/support-key.json`), a folder `open.ts` made, or a `shop.db`.
@@ -17,6 +18,7 @@ import { checkShop, render } from './src/check.js'
 import { findDocument, timeline, renderTimeline } from './src/timeline.js'
 import { diffShops, renderDiff } from './src/diff.js'
 import { describeManifest } from './src/sod.js'
+import { preflight, renderPreflight } from './src/preflight.js'
 
 const args = process.argv.slice(2)
 const flag = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] ?? null : null }
@@ -65,6 +67,19 @@ async function main(): Promise<number> {
         await shop.close()
       }
     }
+    case 'preflight': {
+      if (!files[0]) break
+      // Left at the shop's own schema, so the figures are read before this build's update runs.
+      const shop = await loadShop(files[0], { key, bringUp: false })
+      try {
+        const found = await preflight(shop)
+        if (args.includes('--json')) process.stdout.write(`${JSON.stringify({ manifest: shop.manifest, ...found }, null, 2)}\n`)
+        else process.stdout.write(`${heading(shop, files[0])}\n\n${renderPreflight(found)}\n`)
+        return found.green ? 0 : 2
+      } finally {
+        await shop.close()
+      }
+    }
     case 'diff': {
       if (!files[0] || !files[1]) break
       const a = await loadShop(files[0], { key })
@@ -85,6 +100,7 @@ async function main(): Promise<number> {
     '  check <file> [--json]               every check, as a page; exits 2 when something needs a look',
     '  timeline <file> --doc <number|id>   everything that touched one document, in order',
     '  diff <file> <file>                  every row two tills hold differently',
+    '  preflight <file> [--json]           this build’s update on a copy: GREEN or RED; exits 2 when RED',
     '',
     '  <file>: a .sod (with --key, default ~/.shopos/support-key.json), a folder open.ts made, or a shop.db',
     '',
