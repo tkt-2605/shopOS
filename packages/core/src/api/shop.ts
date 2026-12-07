@@ -8,6 +8,7 @@
  */
 
 export { loadFeatures, isOn, setFeature, FEATURES_OFF } from '../services/features.js'
+export { FEATURE_LIST, FEATURE_PACKS, packSwitches, packOf, type FeaturePack, type FeatureDef, type SwitchKey } from '../domain/featureList.js'
 export { loadStockPolicy, setStockPolicy, STOCK_POLICY_DEFAULT } from '../services/features.js'
 export type { StockPolicy } from '../services/features.js'
 export { loadRounding, setRounding, ROUNDING_DEFAULT } from '../services/features.js'

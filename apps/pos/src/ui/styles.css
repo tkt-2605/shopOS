@@ -1018,3 +1018,4 @@ tbody tr:hover { background: var(--accent-soft); }
 .toolbar .pair { display: inline-flex; gap: 6px; align-items: center; }
 .toolbar .segment-sm { margin-top: 0; }
 .key-hint { font-size: 10.5px; font-weight: 500; margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; opacity: 0.6; }
+.pack-row { display: flex; flex-wrap: wrap; gap: 6px; }

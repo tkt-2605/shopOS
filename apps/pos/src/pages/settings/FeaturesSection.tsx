@@ -2,6 +2,7 @@ import { useCore } from '../../core/CoreProvider'
 import { Card } from '../../ui/components'
 import { Intro, Switch } from './parts'
 import { SharedBarcodes } from './SharedBarcodes'
+import { PackChooser } from './PackChooser'
 
 /**
  * The parts of the product a shop can do without.
@@ -19,6 +20,8 @@ export function FeaturesSection() {
         screens that ask for it — nothing already saved is deleted, and turning it
         back on finds it where it was.
       </Intro>
+
+      <PackChooser />
 
       <Card title="Items">
         <Switch
