@@ -4,13 +4,9 @@ import { q, schema } from '../../db/q.js'
 import { newId } from '../../ids.js'
 import { type ChangeBatch, type ChangeRecord } from '../../domain/replicaShape.js'
 import { applyingRemote } from '../changefeed.js'
-import { recomputeStock } from '../stock.js'
-import { reconcileLoyalty } from '../loyaltyLedger.js'
-import { reconcileDoubleReversals } from '../stockReversals.js'
-import { reconcileReturnedQty } from '../returns/reconcile.js'
-import { reconcileFulfilledQty } from '../documents/reconcile.js'
 import { clock } from '../../clock.js'
 import { applyRecord } from './record.js'
+import { prepareAfterMerge, runAfterMerge } from './afterMerge.js'
 import {
   RECORD, anythingSetAside, keyOf, orphansAmong, parentSetAside, retrySetAside,
 } from './setAside.js'
@@ -41,18 +37,12 @@ export interface MergeOutcome {
    * Differences between a cache and its records that the post-merge repair
    * found and deliberately left, because correcting them the other way could
    * hand a customer points or a refund the shop did not give. See
-   * `loyaltyLedger.ts` and `returns/reconcile.ts`. Nothing is wrong yet; a
-   * number that stays above zero round after round is worth a person's look.
+   * `afterMerge.ts`, `loyaltyLedger.ts` and `returns/reconcile.ts`. Nothing is
+   * wrong yet; a number that stays above zero round after round is worth a
+   * person's look.
    */
   cachesHeld: number
 }
-
-/** Records whose arrival can leave a loyalty entry's cache behind. */
-const LOYALTY_SOURCES: ReadonlySet<string> = new Set(['loyalty_entries', 'loyalty_redemptions', 'bills'])
-/** Records whose arrival can leave a bill line's returned quantity behind. */
-const RETURN_SOURCES: ReadonlySet<string> = new Set(['bills', 'sales_returns'])
-/** Records whose arrival can leave an order line's fulfilled quantity behind. */
-const FULFIL_SOURCES: ReadonlySet<string> = new Set(['documents', 'document_fulfilments', 'bills'])
 
 /**
  * Applies a batch, deciding each record against what is already here.
@@ -76,7 +66,8 @@ export async function applyBatch(
     return { applied: 0, contested: [], ignoredColumns: 0, ignoredTables: 0, quarantined: 0, cachesHeld: 0 }
   }
 
-  const cancelledNow = await returnsCancelledBy(db, batch)
+  // Each after-merge step's look at what the merge would hide (`afterMerge.ts`).
+  const before = await prepareAfterMerge(db, batch)
   const { recovered, ...outcome } = await mergeBatch(db, batch, changedHereToo)
   /* The caches below are scoped by what arrived, and a record that has just
      come out of quarantine arrived as surely as anything in the batch. */
@@ -104,42 +95,11 @@ export async function applyBatch(
      in the shop, forty-seven thousand movements on a year of trade, because one
      row for one item came across. */
   if (outcome.applied > 0) {
-    /* Before the stock is recomputed, so the cache is worked out from a ledger
-       that has already taken back a second reversal of one document. See
-       `stockReversals.ts`. Any movement, not only a reversal: one from before
-       060 that came ahead of its sale is judged when the sale lands. */
-    const reversed = idsIn(arrived, new Set(['stock_ledger']), (r) => r.row?.['voucher_id'])
-    if (reversed === null || reversed.length > 0) {
-      await reconcileDoubleReversals(db, { repair: true, voucherIds: reversed })
-    }
-    const touched = productsIn(arrived)
-    if (touched === null || touched.length > 0) {
-      await recomputeStock(db, { repair: true, ...(touched ? { productIds: touched } : {}) })
-    }
-    /* The same for points: what an entry has had spent from it is a cache of
-       the redemptions, which arrive inside their bill. See `loyaltyLedger.ts`. */
-    const customers = idsIn(arrived, LOYALTY_SOURCES, (r) => r.row?.['customer_id'])
-    if (customers === null || customers.length > 0) {
-      const found = await reconcileLoyalty(db, { repair: true, customerIds: customers })
-      outcome.cachesHeld += found.filter((d) => !d.repairable).length
-    }
-    /* And what each bill line has had back, which two partial returns of one
-       bill on two tills would otherwise leave one increment short. */
-    const bills = idsIn(arrived, RETURN_SOURCES, (r) => (r.table === 'bills' ? r.rowId : r.row?.['bill_id']))
-    if (bills === null || bills.length > 0) {
-      const found = await reconcileReturnedQty(db, { repair: true, billIds: bills, cancelledNow })
-      outcome.cachesHeld += found.filter((d) => !d.repairable).length
-    }
-    /* And what each order line has been fulfilled by -- bills against it and
-       conversions of it, both recorded row by row. */
-    const documents = idsIn(arrived, FULFIL_SOURCES, (r) => (
-      r.table === 'documents' ? r.rowId
-        : r.table === 'bills' ? r.row?.['converted_from']
-          : r.row?.['document_id']))
-    if (documents === null || documents.length > 0) {
-      const found = await reconcileFulfilledQty(db, { repair: true, documentIds: documents })
-      outcome.cachesHeld += found.filter((d) => !d.repairable).length
-    }
+    /* Every cache that rows of another table make up -- stock on hand, spent
+       points, returned and fulfilled quantities -- put right for what arrived,
+       by the steps each feature registers (`afterMerge.ts`). Sync names none of
+       them. */
+    outcome.cachesHeld += await runAfterMerge(db, arrived, before)
     /* Not the books. A document's entries travel behind it as rows of their
        own, and working them out here -- as 0.2.0 did -- races them: a till
        joining a shop is sent its bills a batch before their stock movements,
@@ -149,71 +109,6 @@ export async function applyBatch(
   }
 
   return outcome
-}
-
-/**
- * Returns this batch cancels: cancelled in the batch, and not already
- * cancelled here. Read before the merge, because after it the two look alike
- * -- and a cancellation seen twice must not take its quantity off twice.
- * See `reconcileReturnedQty`.
- */
-async function returnsCancelledBy(db: SqlDriver, batch: ChangeBatch): Promise<string[]> {
-  const ids = batch.records
-    .filter((r) => r.table === 'sales_returns' && r.op === 'upsert' && r.row?.['docstatus'] === 2)
-    .map((r) => r.rowId)
-  if (ids.length === 0) return []
-  // raw: an IN list as long as the batch's cancellations, which is short.
-  const already = await db.query<{ id: string }>(
-    `SELECT id FROM sales_returns WHERE docstatus = 2 AND id IN (${ids.map(() => '?').join(', ')})`, ids)
-  const held = new Set(already.map((r) => r.id))
-  return ids.filter((id) => !held.has(id))
-}
-
-/**
- * Which products a batch has something to say about, or null for "cannot tell".
- *
- * A deletion carries no row, so there is no way to learn from the batch alone
- * which product the deleted movement belonged to. That answers null and the
- * caller replays everything, which is slow and correct — and the alternative,
- * guessing, leaves one product's cache wrong with nothing to notice it until
- * the weekly replay. Deletions of ledger rows are refused outright (052), so
- * this is reached only by a row that vanished before it could be read.
- */
-function productsIn(records: readonly ChangeRecord[]): string[] | null {
-  const ids = new Set<string>()
-  for (const record of records) {
-    if (record.table !== 'stock_ledger') continue
-    /* A deletion of a movement is refused by the database since 052 and
-       quarantined, so it changes nothing here to replay. */
-    if (record.op === 'delete') continue
-    const id = record.row?.['product_id']
-    if (typeof id !== 'string') return null
-    ids.add(id)
-  }
-  return [...ids]
-}
-
-/**
- * The ids a batch names for one purpose, or null for "cannot tell" -- a
- * deletion in one of the tables carries no row to read them from, and the
- * caller then looks at everything, which is slow and correct.
- */
-function idsIn(
-  records: readonly ChangeRecord[],
-  tables: ReadonlySet<string>,
-  pick: (record: ChangeRecord) => unknown,
-): string[] | null {
-  const ids = new Set<string>()
-  for (const record of records) {
-    if (!tables.has(record.table)) continue
-    const id = pick(record)
-    if (typeof id !== 'string') {
-      if (record.row === null) return null
-      continue
-    }
-    ids.add(id)
-  }
-  return [...ids]
 }
 
 /** A merge's outcome, and the parked records that landed during it. */

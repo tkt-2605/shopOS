@@ -6,6 +6,7 @@ import { deviceId } from '../device.js'
 import { type Qty, qty, addQty, hasAtLeast, QTY_SCALE, QTY_ZERO } from '../quantity.js'
 import type { Money } from '../money.js'
 import { movingAverage, fifo, type LedgerMovement, type Valuation, type FifoResult } from '../domain/valuation.js'
+import { afterMerge } from './sync/afterMerge.js'
 
 /**
  * stock_ledger is the truth; product_stock is a cache kept in the same transaction
@@ -527,3 +528,27 @@ export async function isFamilyName(db: SqlDriver, productId: string): Promise<bo
     .where(and(eq(schema.products.parentProductId, productId), isNull(schema.products.deletedAt), eq(schema.products.isActive, 1)))
   return (family?.n ?? 0) > 0
 }
+
+/* After a merge: the stock on hand of every product whose movements arrived.
+   Only those, and after the merge rather than inside it, so a busy counter is
+   not held behind a long transaction; a recompute that is missed is picked up
+   by the next sync or the weekly replay. A deleted movement is refused by the
+   database since 052 and changes nothing; a movement with no product to read
+   answers "cannot tell" and the whole ledger is replayed, which is slow and
+   correct. This used to replay every product on every merge (before Phase 3),
+   and before that nothing did, which is how two tills each selling the last one
+   never showed below zero. */
+afterMerge({
+  name: 'stock on hand', order: 20,
+  scope: (arrived) => {
+    const ids = new Set<string>()
+    for (const record of arrived) {
+      if (record.table !== 'stock_ledger' || record.op === 'delete') continue
+      const id = record.row?.['product_id']
+      if (typeof id !== 'string') return null
+      ids.add(id)
+    }
+    return [...ids]
+  },
+  repair: async (db, productIds) => { await recomputeStock(db, { repair: true, ...(productIds ? { productIds } : {}) }); return 0 },
+})

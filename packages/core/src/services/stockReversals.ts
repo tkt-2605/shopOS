@@ -1,5 +1,6 @@
 import type { SqlDriver } from '../db/driver.js'
 import { applyingRemote } from './changefeed.js'
+import { afterMerge, idsIn } from './sync/afterMerge.js'
 
 /**
  * A document cancelled on two tills while apart takes its stock back once.
@@ -166,3 +167,14 @@ async function takeBack(tx: SqlDriver, r: Row): Promise<void> {
     ],
   )
 }
+
+/* After a merge, before the stock is worked out again (`stock.ts` runs at 20):
+   a ledger that has taken a second reversal of one document is put right first,
+   so the cache is worked out from the right movements. Any movement, not only a
+   reversal: one from before 060 that came ahead of its sale is judged when the
+   sale lands. */
+afterMerge({
+  name: 'stock reversed twice', order: 10,
+  scope: (arrived) => idsIn(arrived, new Set(['stock_ledger']), (r) => r.row?.['voucher_id']),
+  repair: async (db, voucherIds) => { await reconcileDoubleReversals(db, { repair: true, voucherIds }); return 0 },
+})

@@ -1,5 +1,7 @@
 import type { SqlDriver } from '../../db/driver.js'
 import { applyingRemote } from '../changefeed.js'
+import { afterMerge, idsIn } from '../sync/afterMerge.js'
+import type { ChangeBatch } from '../../domain/replicaShape.js'
 
 /**
  * `bill_items.returned_qty`, held to the returns that describe it.
@@ -112,3 +114,30 @@ async function undoneOn(db: SqlDriver, billItemId: string, cancelled: readonly s
   }
   return total
 }
+
+/**
+ * Returns a batch cancels: cancelled in the batch, and not already cancelled
+ * here. Read before the merge, because after it the two look alike -- and a
+ * cancellation seen twice must not take its quantity off twice.
+ */
+async function returnsCancelledBy(db: SqlDriver, batch: ChangeBatch): Promise<string[]> {
+  const ids = batch.records
+    .filter((r) => r.table === 'sales_returns' && r.op === 'upsert' && r.row?.['docstatus'] === 2)
+    .map((r) => r.rowId)
+  if (ids.length === 0) return []
+  // raw: an IN list as long as the batch's cancellations, which is short.
+  const already = await db.query<{ id: string }>(
+    `SELECT id FROM sales_returns WHERE docstatus = 2 AND id IN (${ids.map(() => '?').join(', ')})`, ids)
+  const held = new Set(already.map((r) => r.id))
+  return ids.filter((id) => !held.has(id))
+}
+
+/* After a merge: what each bill line has had back, which two partial returns of
+   one bill on two tills would otherwise leave one increment short. */
+afterMerge<string[]>({
+  name: 'returned quantities', order: 40,
+  prepare: returnsCancelledBy,
+  scope: (arrived) => idsIn(arrived, new Set(['bills', 'sales_returns']), (r) => (r.table === 'bills' ? r.rowId : r.row?.['bill_id'])),
+  repair: async (db, billIds, cancelledNow) =>
+    (await reconcileReturnedQty(db, { repair: true, billIds, cancelledNow: cancelledNow ?? [] })).filter((d) => !d.repairable).length,
+})

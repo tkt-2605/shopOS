@@ -1,5 +1,6 @@
 import type { SqlDriver } from '../db/driver.js'
 import { applyingRemote } from './changefeed.js'
+import { afterMerge, idsIn } from './sync/afterMerge.js'
 
 /**
  * The loyalty caches, held to the records they describe.
@@ -217,3 +218,12 @@ async function apply(tx: SqlDriver, d: LoyaltyDrift): Promise<void> {
       )
   }
 }
+
+/* After a merge: what each customer's loyalty entries have had spent from them,
+   a cache of the redemptions, which arrive inside their bill. */
+afterMerge({
+  name: 'loyalty points', order: 30,
+  scope: (arrived) => idsIn(arrived, new Set(['loyalty_entries', 'loyalty_redemptions', 'bills']), (r) => r.row?.['customer_id']),
+  repair: async (db, customerIds) =>
+    (await reconcileLoyalty(db, { repair: true, customerIds })).filter((d) => !d.repairable).length,
+})
