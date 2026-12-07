@@ -5,6 +5,7 @@ import { rollColumns, STANDARD_RECEIPT, fillTokens } from '../docFormat.js'
 import { formatRate, savingsOf, type ReceiptDoc, type ReceiptItem } from './doc.js'
 import { factsFor, formatDateTime } from '../docText.js'
 import { rasterCommand } from './raster.js'
+import { extraBlock } from '../printBlocks.js'
 import {
   INIT, LF, ALIGN_LEFT, ALIGN_CENTER, BOLD_ON, BOLD_OFF, MODE_NORMAL, MODE_BANNER, MODE_TALL,
   MODE_SMALL, CUT, WIDTH, feed, forThermal, rule, kv, smallColumns, cut, wrap, formatDate,
@@ -231,6 +232,10 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
        bill prints without it rather than not at all. */
     case 'logo':
       return doc.logoRaster ? [ALIGN_CENTER, LOGO_MARK, ALIGN_LEFT].join('') : ''
+
+    // A feature's own block (`printBlocks.ts`); nothing for one this build does not have.
+    default:
+      return extraBlock(block.kind)?.roll(doc, width) ?? ''
   }
 }
 

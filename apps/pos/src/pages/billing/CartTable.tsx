@@ -1,9 +1,9 @@
-import { Money, Quantity, Pricing, type Totals } from '@shopos/core'
+import { Money, Pricing, type Totals } from '@shopos/core'
 import { useCore } from '../../core/CoreProvider'
 import type { CartLine } from '../../core/useBillTabs'
 import { Empty, Rupees } from '../../ui/components'
 import { aboveMrp, mrpOf, type ShortLine } from './cart'
-import { LineBatch } from './LineBatch'
+import { LineSlots } from './lineSlots'
 
 /**
  * The lines of the bill on screen: unit, quantity and rate editable in place,
@@ -46,22 +46,7 @@ export function CartTable({ lines, totals, short, canOverridePrice, onEdit, onRa
                     )}
                   </div>
                   <div className="src">{Pricing.describeSource(line.source)}</div>
-                  {features.batchExpiry && line.qty > 0 && (
-                    <LineBatch
-                      productId={line.product.id}
-                      baseQty={baseQtyOf(line)}
-                      pick={line.batchPick ?? null}
-                      onPick={(batchPick) => onEdit(line.key, (l) => ({ ...l, batchPick, batchMrp: null }))}
-                    />
-                  )}
-                  {/* Said where the mistake is being made, not at the end. A
-                      cashier who learns at the payment screen has a queue
-                      waiting while they work out which line to change. */}
-                  {stockPolicy !== 'allow' && short.has(line.product.id) && (
-                    <div className="src warn-note">
-                      Only {Quantity.formatQty(line.product.qtyOnHand)} {line.product.baseUnit} in stock
-                    </div>
-                  )}
+                  <LineSlots line={line} features={features} stockPolicy={stockPolicy} short={short} onEdit={onEdit} />
                 </td>
                 <td>
                   <select
@@ -131,8 +116,3 @@ export function CartTable({ lines, totals, short, canOverridePrice, onEdit, onRa
   )
 }
 
-/** The line in base units, as the batches hold it. */
-function baseQtyOf(line: CartLine): Quantity.Qty {
-  const factor = line.units.find((u) => u.saleUnit === line.saleUnit)?.baseUnits ?? Quantity.fromUnits(1)
-  return Quantity.toBaseUnits(Quantity.fromUnits(line.qty), factor)
-}

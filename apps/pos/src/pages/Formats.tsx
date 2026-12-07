@@ -385,7 +385,7 @@ export function Formats() {
                       disabled={Boolean(unfinished)}
                       onChange={(e) => setBlock(i, { on: e.target.checked })}
                     />
-                    <span>{Fmt.BLOCK_LABEL[block.kind]}</span>
+                    <span>{Fmt.blockLabel(block.kind)}</span>
                   </label>
 
                   <div className="block-move">
@@ -402,9 +402,9 @@ export function Formats() {
                     </button>
                   </div>
 
-                  {(unfinished || missing || Fmt.BLOCK_NOTE[block.kind]) && (
+                  {(unfinished || missing || Fmt.blockNote(block.kind)) && (
                     <p className="block-note">
-                      {unfinished ?? missing ?? Fmt.BLOCK_NOTE[block.kind]}
+                      {unfinished ?? missing ?? Fmt.blockNote(block.kind)}
                     </p>
                   )}
 

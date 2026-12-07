@@ -7,6 +7,7 @@ import {
 import { fillTokens, PAPER, usesTemplate, type Block, type DocFormat } from './docFormat.js'
 import { renderTemplate, templateData } from './htmlTemplate.js'
 import { savingsOf } from './receipt/doc.js'
+import { extraBlock } from './printBlocks.js'
 import { factsFor, escapeHtml as esc, titleCase, formatDate, formatDateTime } from './docText.js'
 
 /**
@@ -271,6 +272,10 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
       const height = Math.min(Math.max(block.opts?.height ?? 18, 6), 40)
       return `<div class="logo"><img src="${logo}" style="height:${height}mm" alt=""></div>`
     }
+
+    // A feature's own block (`printBlocks.ts`); nothing for one this build does not have.
+    default:
+      return extraBlock(block.kind)?.sheet(doc) ?? ''
   }
 }
 

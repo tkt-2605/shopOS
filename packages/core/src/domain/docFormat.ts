@@ -1,4 +1,5 @@
 import { checkTemplate, type TemplateProblem } from './htmlTemplate.js'
+import { extraBlock, extraBlocks, type ExtraBlockKind } from './printBlocks.js'
 
 /**
  * What a printed document is made of.
@@ -13,10 +14,13 @@ import { checkTemplate, type TemplateProblem } from './htmlTemplate.js'
  * `receipt.ts` are pure — the rules can be tested without standing a shop up.
  */
 
-export type BlockKind =
+/** The standard blocks. A feature's own are `x.<name>`, registered in `printBlocks.ts`. */
+export type StandardBlockKind =
   | 'logo' | 'shop' | 'title' | 'meta' | 'party'
   | 'items' | 'totals' | 'tax_summary' | 'payments' | 'loyalty'
   | 'amount_in_words' | 'terms' | 'signature' | 'text' | 'space' | 'savings'
+
+export type BlockKind = StandardBlockKind | ExtraBlockKind
 
 /** Per-kind settings. Narrow on purpose — every option here has a renderer. */
 export interface BlockOpts {
@@ -137,7 +141,7 @@ export function notYet(kind: BlockKind, paper: PaperSize): string | undefined {
   return NOT_YET[kind] ?? (isRoll(paper) ? NOT_YET_ON_ROLL[kind] : undefined)
 }
 
-export const BLOCK_LABEL: Record<BlockKind, string> = {
+export const BLOCK_LABEL: Record<StandardBlockKind, string> = {
   logo: 'Logo',
   shop: 'Shop name and address',
   title: 'Title line',
@@ -157,7 +161,7 @@ export const BLOCK_LABEL: Record<BlockKind, string> = {
 }
 
 /** One line each, shown under the switch, saying what turning it off costs. */
-export const BLOCK_NOTE: Partial<Record<BlockKind, string>> = {
+export const BLOCK_NOTE: Partial<Record<StandardBlockKind, string>> = {
   logo: 'The shop’s own mark, above the address. Uploaded on the Settings screen, '
     + 'and what makes a bill look like the shop’s rather than like software. On a roll it prints '
     + 'in black and white: a flat logo prints well, a photograph does not.',
@@ -308,7 +312,26 @@ export function withEveryBlock(format: DocFormat): DocFormat {
     named.add(fallback.kind)
   })
 
+  /* A feature's own blocks, the same way: after the standard block it names,
+     on or off as it says, for a format saved before the feature was. */
+  for (const extra of extraBlocks()) {
+    if (named.has(extra.kind)) continue
+    const after = blocks.findIndex((b) => b.kind === extra.after)
+    blocks.splice(after === -1 ? blocks.length : after + 1, 0, { kind: extra.kind, on: extra.on })
+    named.add(extra.kind)
+  }
+
   return { ...format, blocks }
+}
+
+/** The switch's name in the designer, for a standard block or a feature's. */
+export function blockLabel(kind: BlockKind): string {
+  return kind in BLOCK_LABEL ? BLOCK_LABEL[kind as StandardBlockKind] : extraBlock(kind)?.label ?? kind
+}
+
+/** The line under the switch, if there is one. */
+export function blockNote(kind: BlockKind): string | undefined {
+  return kind in BLOCK_LABEL ? BLOCK_NOTE[kind as StandardBlockKind] : extraBlock(kind)?.note
 }
 
 /** Moves one block, and answers unchanged rather than throwing at either end. */

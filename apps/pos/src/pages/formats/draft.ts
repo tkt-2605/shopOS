@@ -44,7 +44,7 @@ export function problemText(problem: FormatProblem, paper: Fmt.PaperSize): strin
     case 'NO_ITEMS_BLOCK':
       return 'Switch the items block on. A receipt with no items on it is a total on a piece of paper.'
     case 'NOT_IMPLEMENTED':
-      return `${Fmt.BLOCK_LABEL[problem.kind]} is not ready on this paper. ${Fmt.notYet(problem.kind, paper) ?? ''}`
+      return `${Fmt.blockLabel(problem.kind)} is not ready on this paper. ${Fmt.notYet(problem.kind, paper) ?? ''}`
     case 'TEMPLATE_ON_ROLL':
       return 'A till roll is sent to the printer as plain characters — there is no HTML anywhere '
         + 'in that path, so a page written here could never print on it. Clear the HTML, or put '
