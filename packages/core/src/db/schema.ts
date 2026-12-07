@@ -431,34 +431,52 @@ export const bills = sqliteTable('bills', {
   index('idx_bills_cancelled_by').on(table.cancelledBy),
 ])
 
+/**
+ * The columns every sold line has, whichever document it is on: a bill's line
+ * and a quotation's or order's line are the same sale of the same item at the
+ * same rate and tax, and differ only in what happens to them afterwards (a bill
+ * line is returned, an order line is fulfilled).
+ *
+ * Written once so a line feature -- free quantity, a field of the shop's own, a
+ * new tax -- is added to both by one change here and one migration, rather than
+ * to one table and forgotten on the other (roadmap Phase 2). A function, since
+ * each table needs its own column builders. `schemaParity.test.ts` still holds
+ * both tables, column by column, to the migrations.
+ */
+function saleLine() {
+  return {
+    productId: text('product_id').notNull().references(() => products.id),
+    productName: text('product_name').notNull(),
+    hsnCode: text('hsn_code'),
+    saleUnit: text('sale_unit').notNull(),
+    qty: qtyCol().notNull(),
+    baseQty: qtyCol('base_qty').notNull(),
+    rate: money().notNull(),
+    discount: money().default(ZERO).notNull(),
+    lineTotal: money('line_total').notNull(),
+    taxableValue: money('taxable_value').default(ZERO).notNull(),
+    taxRateBp: integer('tax_rate_bp').default(0).notNull(),
+    cgstAmount: money('cgst_amount').default(ZERO).notNull(),
+    sgstAmount: money('sgst_amount').default(ZERO).notNull(),
+    igstAmount: money('igst_amount').default(ZERO).notNull(),
+    cessRateBp: integer('cess_rate_bp').default(0).notNull(),
+    cessAmount: money('cess_amount').default(ZERO).notNull(),
+    /** Whether `rate` was quoted with GST in it (063). `line_total` always is. */
+    rateIncludesTax: integer('rate_includes_tax').default(1).notNull(),
+  }
+}
+
 export const billItems = sqliteTable('bill_items', {
   id: text().primaryKey().notNull(),
   billId: text('bill_id').notNull().references(() => bills.id, { onDelete: 'cascade' }),
   idx: integer().notNull(),
-  productId: text('product_id').notNull().references(() => products.id),
-  productName: text('product_name').notNull(),
-  hsnCode: text('hsn_code'),
-  saleUnit: text('sale_unit').notNull(),
-  qty: qtyCol().notNull(),
-  baseQty: qtyCol('base_qty').notNull(),
-  rate: money().notNull(),
+  ...saleLine(),
   mrp: money(),
-  discount: money().default(ZERO).notNull(),
-  lineTotal: money('line_total').notNull(),
-  taxableValue: money('taxable_value').default(ZERO).notNull(),
-  taxRateBp: integer('tax_rate_bp').default(0).notNull(),
-  cgstAmount: money('cgst_amount').default(ZERO).notNull(),
-  sgstAmount: money('sgst_amount').default(ZERO).notNull(),
-  igstAmount: money('igst_amount').default(ZERO).notNull(),
   priceSource: text('price_source').notNull(),
   priceSourceId: text('price_source_id'),
   returnedQty: qtyCol('returned_qty').default(QTY_ZERO).notNull(),
   discountBlocked: integer('discount_blocked').default(0).notNull(),
   loyaltyBlocked: integer('loyalty_blocked').default(0).notNull(),
-  cessRateBp: integer('cess_rate_bp').default(0).notNull(),
-  cessAmount: money('cess_amount').default(ZERO).notNull(),
-  /** Whether `rate` was quoted with GST in it (063). `line_total` always is. */
-  rateIncludesTax: integer('rate_includes_tax').default(1).notNull(),
   /** The batch the line was priced from (070). Null is priced from the item. */
   batchId: text('batch_id').references(() => batches.id),
 }, (table) => [
@@ -950,24 +968,8 @@ export const documentItems = sqliteTable('document_items', {
   id: text().primaryKey().notNull(),
   documentId: text('document_id').notNull().references(() => documents.id, { onDelete: 'cascade' }),
   idx: integer().notNull(),
-  productId: text('product_id').notNull().references(() => products.id),
-  productName: text('product_name').notNull(),
-  hsnCode: text('hsn_code'),
-  saleUnit: text('sale_unit').notNull(),
-  qty: qtyCol().notNull(),
-  baseQty: qtyCol('base_qty').notNull(),
-  rate: money().notNull(),
-  discount: money().default(ZERO).notNull(),
-  lineTotal: money('line_total').notNull(),
-  taxableValue: money('taxable_value').default(ZERO).notNull(),
-  taxRateBp: integer('tax_rate_bp').default(0).notNull(),
-  cgstAmount: money('cgst_amount').default(ZERO).notNull(),
-  sgstAmount: money('sgst_amount').default(ZERO).notNull(),
-  igstAmount: money('igst_amount').default(ZERO).notNull(),
+  ...saleLine(),
   fulfilledQty: qtyCol('fulfilled_qty').default(QTY_ZERO).notNull(),
-  cessRateBp: integer('cess_rate_bp').default(0).notNull(),
-  cessAmount: money('cess_amount').default(ZERO).notNull(),
-  rateIncludesTax: integer('rate_includes_tax').default(1).notNull(),
 }, (table) => [
   index('idx_document_items_product').on(table.productId),
 ])
