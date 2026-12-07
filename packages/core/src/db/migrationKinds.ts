@@ -205,6 +205,9 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
      (`ignoredTables`) and posts to the same keys it always did. The built-in
      rows are written alike on every till, so the copies that meet agree. */
   [89, '089_accounts_as_rows.sql', 'additive'],
+  /* A new table and a place on every stock row, defaulted to the one place
+     there is: a till below it sends rows that land as Shop, which they are. */
+  [90, '090_stock_has_a_place.sql', 'additive'],
 ]
 
 /**
@@ -215,6 +218,11 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
  * by calling the migration breaking instead.
  */
 export const REVIEWED_DEFAULTS: Readonly<Record<string, string>> = {
+  '090_stock_has_a_place.sql:stock_ledger.location_id':
+    'Shop is the only place there is: every movement a till below 090 relays happened there. '
+    + 'The release that adds a second place raises the floor past 090 before any stock can be written elsewhere.',
+  '090_stock_has_a_place.sql:batch_movements.location_id':
+    'As stock_ledger.location_id: one place, Shop, until a release that raises the floor past 090 adds another.',
   '051_points_that_move.sql:loyalty_entries.rev':
     'A revision, not a figure: 1 is what every row starts at, and no till below 051 '
     + 'is above the floor 050 set, so none can relay an entry without it.',

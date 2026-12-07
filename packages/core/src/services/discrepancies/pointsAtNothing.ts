@@ -73,6 +73,14 @@ export const LOOSE_LINKS: readonly Link[] = [
     amount: 'x.debit',
   },
   {
+    from: 'stock_ledger', rows: 'stock movements', column: 'location_id',
+    to: { location: { table: 'locations', what: 'a place stock is kept' } },
+  },
+  {
+    from: 'batch_movements', rows: 'batch movements', column: 'location_id',
+    to: { location: { table: 'locations', what: 'a place stock is kept' } },
+  },
+  {
     /* Every account the books post to has its row (089): a posting to an
        account nobody can see in the list is money in a drawer with no label. */
     from: 'gl_entries', rows: 'entries in the books', column: 'account',

@@ -661,6 +661,8 @@ export const stockLedger = sqliteTable('stock_ledger', {
   valueChange: money('value_change'),
   /** The till that posted it, whose shelf count `balance_qty` is (060). */
   deviceId: text('device_id'),
+  /** Where the goods were (090): `locations.id`, Shop until godowns. */
+  locationId: text('location_id').default('shop').notNull(),
 }, (table) => [
   index('idx_stock_ledger_voucher').on(table.voucherType, table.voucherId),
   index('idx_stock_ledger_product').on(table.productId, table.postingDate),
@@ -701,6 +703,8 @@ export const batchMovements = sqliteTable('batch_movements', {
   postingDate: text('posting_date').notNull(),
   createdBy: text('created_by').references(() => users.id),
   createdAt: text('created_at').notNull(),
+  /** Where the goods were (090), as `stock_ledger.location_id`. */
+  locationId: text('location_id').default('shop').notNull(),
 }, (table) => [
   index('idx_batch_movements_batch').on(table.batchId),
   index('idx_batch_movements_product').on(table.productId),
@@ -1215,6 +1219,17 @@ export const accounts = sqliteTable('accounts', {
   name: text().notNull(),
   kind: text().notNull(),
   builtIn: integer('built_in').default(0).notNull(),
+  isActive: integer('is_active').default(1).notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  rev: integer().default(1).notNull(),
+  originId: text('origin_id'),
+})
+
+/** Where stock is kept (090): Shop alone, until godowns. */
+export const locations = sqliteTable('locations', {
+  id: text().primaryKey(),
+  name: text().notNull(),
   isActive: integer('is_active').default(1).notNull(),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),

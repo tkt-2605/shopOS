@@ -189,6 +189,8 @@ export const REPLICATED: readonly RecordShape[] = [
   /* The accounts the books post to (089). Nothing points at a row by a foreign
      key yet; `gl_entries.account` names one by its id. */
   { table: 'accounts', key: 'id', lines: [] },
+  /* Where stock is (090): Shop alone, until godowns. */
+  { table: 'locations', key: 'id', lines: [] },
 ]
 
 const BY_TABLE = new Map(REPLICATED.map((r) => [r.table, r]))

@@ -326,8 +326,8 @@ describe('the set of tables it covers', () => {
     // 051 loyalty_entries, which is edited and so needs one to merge by; 062
     // batches, whose expiry is filled in after the fact; 076 bill_emails, a
     // note written again when a failed bill fails again; 080 web_accounts,
-    // web_orders and product_photos, the storefront's; 089 accounts.
-    expect(revTables.length).toBe(30)
+    // web_orders and product_photos, the storefront's; 089 accounts; 090 locations.
+    expect(revTables.length).toBe(31)
 
     const triggers = new Set(
       (await fx.db.query<{ name: string }>(
