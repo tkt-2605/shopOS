@@ -76,7 +76,7 @@ describe('rows that point at nothing', () => {
     await gl('ghost-1', 'cash', 5000, 0, 'bill', 'ghost-bill-0001')
     await gl('ghost-2', 'sales', 0, 5000, 'bill', 'ghost-bill-0001')
     // A ledger line for a customer who is not here.
-    await gl('ghost-3', 'receivable', 700, 0, 'payment', (await fx.db.get<{ id: string }>('SELECT id FROM payment_entries LIMIT 1'))!.id, ['customer', 'ghost-customer'])
+    await gl('ghost-3', 'debtors', 700, 0, 'payment', (await fx.db.get<{ id: string }>('SELECT id FROM payment_entries LIMIT 1'))!.id, ['customer', 'ghost-customer'])
     await gl('ghost-4', 'cash', 0, 700, 'payment', (await fx.db.get<{ id: string }>('SELECT id FROM payment_entries LIMIT 1'))!.id)
     /* A kind written by a later build, arriving by sync: the ledger's own guard
        stands aside while a sync applies (087), so it can be here. Not known,

@@ -30,3 +30,5 @@ export type { GeneralLedger, LedgerRow, LedgerFilter } from '../repos/ledger.js'
 export type {
   AccountBalance, TrialBalance, ProfitAndLoss, BalanceSheet, LedgerChecks,
 } from '../repos/ledger.js'
+export { listAccounts, addAccount, saveAccount } from '../services/accounts.js'
+export type { AccountRow, AccountResult } from '../services/accounts.js'

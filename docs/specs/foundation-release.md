@@ -126,7 +126,17 @@ exactly as it is, which a test compares against the current schema.
    (`MAIN_BEHIND`), so a shop cannot end up with its tills split the other
    way round.
 
-## Decisions for the owner
+## Decided, 8 Dec 2026
+
+1. Additive pieces first, in ordinary releases; then a breaking release with
+   only the three rebuilds.
+2. Cheque and bank transfer (NEFT) are added as payment methods in the
+   breaking release itself.
+3. Custom fields on items, customers, suppliers and bills.
+4. Whether the breaking release goes to one shop first and waits: to be
+   decided when it is ready.
+
+## The questions as they were asked
 
 1. Additive pieces first, then a small breaking release (recommended), or
    everything in one release?

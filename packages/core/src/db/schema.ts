@@ -1205,3 +1205,19 @@ export const syncConflicts = sqliteTable('sync_conflicts', {
   index('idx_sync_conflicts_at').on(table.acknowledged, table.at),
 ])
 
+
+/**
+ * The accounts the books post to (089): the 23 built in, with the key as the
+ * id `gl_entries.account` holds, and any a shop adds of its own.
+ */
+export const accounts = sqliteTable('accounts', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  kind: text().notNull(),
+  builtIn: integer('built_in').default(0).notNull(),
+  isActive: integer('is_active').default(1).notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  rev: integer().default(1).notNull(),
+  originId: text('origin_id'),
+})

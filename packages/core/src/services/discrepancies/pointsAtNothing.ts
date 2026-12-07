@@ -73,6 +73,13 @@ export const LOOSE_LINKS: readonly Link[] = [
     amount: 'x.debit',
   },
   {
+    /* Every account the books post to has its row (089): a posting to an
+       account nobody can see in the list is money in a drawer with no label. */
+    from: 'gl_entries', rows: 'entries in the books', column: 'account',
+    to: { account: { table: 'accounts', what: 'an account' } },
+    amount: 'x.debit',
+  },
+  {
     from: 'gl_entries', rows: 'entries in the books', column: 'party_id', kindColumn: 'party_type',
     to: { customer: { table: 'customers', what: 'a customer' }, supplier: { table: 'suppliers', what: 'a supplier' } },
     amount: 'x.debit',

@@ -186,6 +186,9 @@ export const REPLICATED: readonly RecordShape[] = [
   { table: 'web_orders', key: 'id', lines: [] },
   /* Which attachment is an item's photo. The row travels; the file does not. */
   { table: 'product_photos', key: 'product_id', lines: [] },
+  /* The accounts the books post to (089). Nothing points at a row by a foreign
+     key yet; `gl_entries.account` names one by its id. */
+  { table: 'accounts', key: 'id', lines: [] },
 ]
 
 const BY_TABLE = new Map(REPLICATED.map((r) => [r.table, r]))

@@ -201,6 +201,10 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
   /* Rows only: a tick taken off role_permissions, which every till runs for
      itself. A till below it reads the tick as nothing, as it always did. */
   [88, '088_editing_a_bill_is_the_admins.sql', 'additive'],
+  /* A new table, replicated: a till below it skips the records
+     (`ignoredTables`) and posts to the same keys it always did. The built-in
+     rows are written alike on every till, so the copies that meet agree. */
+  [89, '089_accounts_as_rows.sql', 'additive'],
 ]
 
 /**
