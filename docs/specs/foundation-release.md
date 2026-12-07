@@ -65,14 +65,18 @@ Each is a new migration classified `additive` in `migrationKinds.ts`.
    every existing line). Laid down only, so those two features are screens and
    nothing else. One change to the shared line columns from Phase 2 covers
    bills and orders together.
-6. **One home for barcodes, photos and sign-in facts** (f5). Today a barcode
-   is in `products.barcode` and in `product_barcodes`, a photo in
-   `products.image_path` and in `product_photos`, and sign-in failures on
-   `users` and on `user_sessions`. Written from now on to the new home only,
-   with the old column kept filled from it, because older tills still read
-   the old one. A later release stops reading the old columns, and a later one
-   again drops them. The MRP rule (batch, then unit, then item) is written
-   down in one function.
+6. **One home for barcodes, photos and sign-in facts** (f5). Found already
+   done when it came to be built (8 Dec): barcodes are written to
+   `product_barcodes`, which the scanner reads, and `products.barcode` is kept
+   as a copy of the primary; nothing writes `products.image_path`; and sign-in
+   counts go to each till's `user_sessions` row, with the `users` columns
+   written only for a till that cannot say which machine it is (049, held by
+   `aSignInIsNotShopNews.test.ts`). The lists, the export and the import still
+   read `products.barcode` as the primary; a later release reads
+   `product_barcodes` there and a later one again drops the column. The MRP
+   rule is already one function, `lineMrp` (`repos/pricing.ts`): the box's own
+   MRP when the shop uses box prices, else the batch's, else the item's, times
+   what the unit holds.
 
 ## The breaking release (three rebuilds, nothing else)
 
