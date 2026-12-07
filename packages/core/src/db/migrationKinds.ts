@@ -208,6 +208,9 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
   /* A new table and a place on every stock row, defaulted to the one place
      there is: a till below it sends rows that land as Shop, which they are. */
   [90, '090_stock_has_a_place.sql', 'additive'],
+  /* A new table and a nullable column on four: a till below it skips the
+     definitions, and sync leaves a column a row does not carry as it was. */
+  [91, '091_fields_of_the_shops_own.sql', 'additive'],
 ]
 
 /**

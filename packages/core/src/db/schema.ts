@@ -188,6 +188,8 @@ export const products = sqliteTable('products', {
   costPriceAt: text('cost_price_at'),
   /** On a parent: 1 when its versions take its price each time it is saved (085). */
   familyPrice: integer('family_price'),
+  /** The shop's own fields (091): JSON, keyed by `custom_fields.id`. */
+  extra: text(),
 }, (table) => [
   index('idx_products_parent').on(table.parentProductId),
   index('idx_products_reorder').on(table.reorderLevel),
@@ -273,6 +275,8 @@ export const customers = sqliteTable('customers', {
   deletedAt: text('deleted_at'),
   /** When "Email every bill" was ticked; null when it is not (073). */
   emailBillsSince: text('email_bills_since'),
+  /** The shop's own fields (091): JSON, keyed by `custom_fields.id`. */
+  extra: text(),
 }, (table) => [
   index('idx_customers_name').on(table.name),
   index('idx_customers_phone').on(table.phone),
@@ -295,6 +299,8 @@ export const suppliers = sqliteTable('suppliers', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   deletedAt: text('deleted_at'),
+  /** The shop's own fields (091): JSON, keyed by `custom_fields.id`. */
+  extra: text(),
 })
 
 export const registers = sqliteTable('registers', {
@@ -412,6 +418,8 @@ export const bills = sqliteTable('bills', {
   customerAddress: text('customer_address'),
   customerStateCode: text('customer_state_code'),
   reverseCharge: integer('reverse_charge').default(0).notNull(),
+  /** The shop's own fields (091): JSON, keyed by `custom_fields.id`. */
+  extra: text(),
 }, (table) => [
   index('idx_bills_ledger').on(table.kind, table.docstatus, table.postingDate),
   index('idx_bills_converted').on(table.convertedFrom),
@@ -1236,3 +1244,20 @@ export const locations = sqliteTable('locations', {
   rev: integer().default(1).notNull(),
   originId: text('origin_id'),
 })
+
+/** The shop's own fields (091): which record kind, what it is called and holds. */
+export const customFields = sqliteTable('custom_fields', {
+  id: text().primaryKey(),
+  entity: text().notNull(),
+  name: text().notNull(),
+  kind: text().notNull(),
+  choices: text(),
+  sort: integer().default(0).notNull(),
+  isActive: integer('is_active').default(1).notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  rev: integer().default(1).notNull(),
+  originId: text('origin_id'),
+}, (table) => [
+  index('idx_custom_fields_entity').on(table.entity),
+])

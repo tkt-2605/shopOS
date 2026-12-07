@@ -89,3 +89,7 @@ export type { ShopStep, ShopProgress } from '../services/setup.js'
 /* Everything in the records that does not add up, for a person to see. */
 export { findDiscrepancies, discrepanciesWithSeen, markDiscrepanciesSeen, applyRemedy, type RemedyResult } from '../services/discrepancies.js'
 export type { Discrepancy, DiscrepancyKind, Remedy } from '../services/discrepancies.js'
+export { listCustomFields, addCustomField, setCustomFieldOn } from '../services/customFields.js'
+export type { FieldResult } from '../services/customFields.js'
+export { FIELD_ENTITIES, FIELD_KINDS, fits as fieldFits, mergeExtra, readExtra } from '../domain/customFields.js'
+export type { FieldDef, FieldEntity, FieldKind, FieldValue, Extra } from '../domain/customFields.js'

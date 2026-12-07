@@ -191,6 +191,8 @@ export const REPLICATED: readonly RecordShape[] = [
   { table: 'accounts', key: 'id', lines: [] },
   /* Where stock is (090): Shop alone, until godowns. */
   { table: 'locations', key: 'id', lines: [] },
+  /* What the shop's own fields are (091); their values travel on the record. */
+  { table: 'custom_fields', key: 'id', lines: [] },
 ]
 
 const BY_TABLE = new Map(REPLICATED.map((r) => [r.table, r]))

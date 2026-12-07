@@ -129,8 +129,8 @@ describe('rev, on every replicated table', () => {
     // 020 added `settings`; 022 added `doc_formats`, which 021 had to feed
     // without anything to settle a tie with; 049 added `user_sessions`; 062
     // added `batches`; 076 `bill_emails`; 080 `web_accounts`, `web_orders`
-    // and `product_photos`; 089 `accounts`; 090 `locations`.
-    expect(tables.length).toBe(30)
+    // and `product_photos`; 089 `accounts`; 090 `locations`; 091 `custom_fields`.
+    expect(tables.length).toBe(31)
 
     const triggers = new Set(
       (await fx.db.query<{ name: string }>(
