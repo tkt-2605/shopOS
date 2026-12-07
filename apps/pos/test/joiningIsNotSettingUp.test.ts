@@ -51,14 +51,12 @@ describe('the door that joins a shop', () => {
     }
   })
 
-  it('goes through the provider, which pairs and syncs and nothing else', () => {
-    const provider = read('core', 'CoreProvider.tsx')
-    const join = provider.slice(
-      provider.indexOf('async function joinShop'),
-      provider.indexOf('async function completeSetup'),
-    )
-
-    expect(join, 'joinShop was not found in CoreProvider').not.toBe('')
+  it('goes through core/joinShop.ts, which pairs and syncs and nothing else', () => {
+    /* The whole file: joining moved out of the provider into a module of its
+       own (roadmap Phase 2), and nothing in it may make a shop. */
+    const join = read('core', 'joinShop.ts')
+    expect(join, 'joinShop.ts is empty').not.toBe('')
+    expect(read('core', 'CoreProvider.tsx'), 'the provider joins through it').toMatch(/\bshopJoining\(/)
     expect(/\bpairWith\s*\(/.test(join), 'it pairs').toBe(true)
     expect(/\brunOnce\s*\(/.test(join), 'it pulls the shop').toBe(true)
     for (const call of CREATES_A_SHOP) {

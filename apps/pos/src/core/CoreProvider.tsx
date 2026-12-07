@@ -11,29 +11,23 @@ import {
 } from './device'
 import { MIGRATIONS, logEditedMigrations, staleBuild } from './migrations'
 import { settleRestore } from './restoreHold'
-import { startBackupTimer, takeUpgradeCopy, type BackupResult } from './backup'
-import { runStockCheck, startMaintenanceTimer } from './maintenance'
-import { serveIfPaired, servingOn } from './syncHost'
-import { syncFetch } from './syncFetch'
-import { startSyncLoop, stopSyncLoop, runOnce, nudgeSync } from './syncLoop'
-import { startReportSchedule } from './reportOut'
-import { startSwitches } from './switches'
+import { takeUpgradeCopy, type BackupResult } from './backup'
+import { serveIfPaired } from './syncHost'
+import { startSyncLoop, stopSyncLoop, nudgeSync } from './syncLoop'
+import { startBackground } from './background'
+import { useShopRules } from './shopRules'
+import { shopJoining } from './joinShop'
 import { watchForTillsAhead } from './outOfDate'
 import { nudgingDriver } from './nudgingDriver'
 import { serializingDriver } from './writeLock'
-import { takeACopy, knockAsWhatWeAre, offerEverythingIfRejoining } from './shopCopy'
 import {
-  isFirstRun, firstRun, seedDemoData, applyUpgrades, login, pairWith, askToJoin, pollJoin,
+  isFirstRun, firstRun, seedDemoData, applyUpgrades, login,
   resolveDeviceRegister, legacyDeviceRegister, forgetLegacyDeviceRegister, claimIfUnclaimed, ensureOwnRegister,
   renewClaim,
   moveSettingsToDevice, resetSyncState, witnessClock,
-  loadFeatures, setFeature, FEATURES_OFF,
-  loadStockPolicy, setStockPolicy, STOCK_POLICY_DEFAULT,
-  loadRounding, setRounding, ROUNDING_DEFAULT,
-  loadTaxScheme, setTaxScheme, taxSchemeAnswered, type TaxScheme,
   loadShopProfile, Backup,
 } from '@shopos/core'
-import type { SessionUser, Features, FeatureKey, StockPolicy, ShopProfile, Rounding } from '@shopos/core'
+import type { SessionUser, ShopProfile } from '@shopos/core'
 import type { CoreValue, FailureKind, Status } from './coreValue'
 
 /* The types live in `coreValue.ts`; `FailureKind` is re-exported because the
@@ -182,18 +176,19 @@ export function CoreProvider({ children }: { children: ReactNode }) {
   const [registerId, setRegisterId] = useState('')
   const [shop, setShop] = useState<ShopProfile>(NO_SHOP)
   const [registerName, setRegisterName] = useState('')
-  const [features, setFeatures] = useState<Features>(FEATURES_OFF)
-  const [stockPolicy, setPolicy] = useState<StockPolicy>(STOCK_POLICY_DEFAULT)
-  const [rounding, setRound] = useState<Rounding>(ROUNDING_DEFAULT)
-  const [taxScheme, setScheme] = useState<TaxScheme>('regular')
-  const [taxSchemeAsked, setSchemeAsked] = useState(true)
   const [backup, setBackup] = useState<BackupResult | null>(null)
+  // Features, stock policy, rounding, tax scheme (`shopRules.ts`).
+  const rules = useShopRules(db, user)
+  // Joining another till's shop (`joinShop.ts`); `settle` reads what arrived.
+  const joining = shopJoining(db, async () => {
+    await loadRegister()
+    await applyAppearance()
+    await rules.reload()
+  })
 
   useEffect(() => {
     let cancelled = false
-    let stopBackupTimer: (() => void) | null = null
-    let stopMaintenance: (() => void) | null = null
-    let stopReports: (() => void) | null = null
+    let stopBackground: (() => void) | null = null
     /* Before anything can talk to another till, so the first hello from a
        newer one is written down. */
     const stopWatching = watchForTillsAhead()
@@ -233,31 +228,15 @@ export function CoreProvider({ children }: { children: ReactNode }) {
            seconds all day. Does nothing at all until a shop has paired, which
            is most shops. */
         startSyncLoop(db)
-        setFeatures(await loadFeatures(db))
-        setPolicy(await loadStockPolicy(db))
-        setRound(await loadRounding(db))
-        await refreshScheme()
+        await rules.reload()
         await devAutoLogin()
         if (!cancelled) setStatus({ phase: 'ready' })
 
-        // After the counter is usable, never in front of it. A shop opening for
-        // the day waits for nothing, and a backup that fails is reported on the
-        // Settings screen and by a dot in the top bar rather than blocking the
-        // till. The timer's first look is now; after that it follows the
-        // schedule chosen on this machine, 02:00 once a day unless changed.
-        stopBackupTimer = startBackupTimer(db, (result) => {
+        // After the counter is usable, never in front of it (`background.ts`).
+        stopBackground = startBackground(db, (result) => {
           if (!cancelled) setBackup(result)
         })
 
-        /* The weekly stock replay, on the same two o'clock and behind the same
-           reasoning: too slow to do on a screen, and useless if it only runs on
-           machines that are left switched on overnight. It checks every night
-           and does nothing on six of them, so a till that was off last Sunday
-           gets its turn on Monday rather than waiting another week. */
-        void runStockCheck(db)
-        stopMaintenance = startMaintenanceTimer(db, () => {})
-        const [reports, switches] = [startReportSchedule(db), startSwitches(db)]
-        stopReports = () => { reports(); switches() }
       } catch (err) {
         if (!cancelled) setStatus({ phase: 'failed', error: describe(err), kind: kindOf(err) })
       }
@@ -266,9 +245,7 @@ export function CoreProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
       stopSyncLoop()
-      stopBackupTimer?.()
-      stopMaintenance?.()
-      stopReports?.()
+      stopBackground?.()
       stopWatching()
     }
   }, [])
@@ -308,34 +285,6 @@ export function CoreProvider({ children }: { children: ReactNode }) {
     document.title = `${profile.name} — ShopOS`
   }
 
-  async function setFeatureFlag(key: FeatureKey, on: boolean) {
-    if (!user) return
-    await setFeature(db, { actorId: user.id }, key, on)
-    setFeatures(await loadFeatures(db))
-  }
-
-  async function setStockPolicyTo(policy: StockPolicy) {
-    if (!user) return
-    await setStockPolicy(db, { actorId: user.id }, policy)
-    setPolicy(await loadStockPolicy(db))
-  }
-
-  async function setRoundingTo(rule: Rounding) {
-    if (!user) return
-    await setRounding(db, { actorId: user.id }, rule)
-    setRound(await loadRounding(db))
-  }
-
-  async function refreshScheme() {
-    setScheme(await loadTaxScheme(db))
-    setSchemeAsked(await taxSchemeAnswered(db))
-  }
-
-  async function setTaxSchemeTo(scheme: TaxScheme) {
-    if (!user) return
-    await setTaxScheme(db, { actorId: user.id }, scheme)
-    await refreshScheme()
-  }
 
   async function loadRegister() {
     /* Which counter this machine is used to be a row in `settings`, which the
@@ -385,79 +334,13 @@ export function CoreProvider({ children }: { children: ReactNode }) {
     setRegisterName(row?.name ?? '')
   }
 
-  function urlOf(address: string): string {
-    const bare = address.trim().replace(/\/+$/, '')
-    return bare.startsWith('http') ? bare : `http://${bare}`
-  }
-
-  /* Where to call back. A till that is not listening yet sends nothing and is
-     recorded when it first makes a signed request instead -- but if it is
-     listening, saying so now is the difference between the other till being
-     able to start a round and only ever answering one. */
-  async function mineToGiveOut() {
-    return { listenPort: (await servingOn())?.port ?? null }
-  }
-
-  /** Knocking. Nothing is granted here; the other till's shopkeeper decides. */
-  async function askToJoinShop(address: string) {
-    await knockAsWhatWeAre(db)
-    return await askToJoin(urlOf(address), null, syncFetch, await mineToGiveOut())
-  }
-
-  /** "May I yet?" — and, once allowed, the shop arrives. */
-  async function waitToJoinShop(address: string, requestId: string) {
-    const answer = await pollJoin(db, urlOf(address), requestId, syncFetch, await mineToGiveOut())
-    if (answer.state === 'ALLOWED') await theShopHasArrived()
-    return answer
-  }
-
-  /** The bottom rung: a code read off the other till, for a network that
-   *  answers no shouts. `pairWith` settles it in one request. */
-  async function joinShop(input: { address: string; code: string }) {
-    await knockAsWhatWeAre(db)
-    await pairWith(db, urlOf(input.address), input.code.trim(), null, syncFetch, await mineToGiveOut())
-    await theShopHasArrived()
-  }
-
-  async function theShopHasArrived() {
-    // A till that already had the shop merges both ways instead. See `shopCopy.ts`.
-    if (await offerEverythingIfRejoining(db)) {
-      await runOnce(db, true)
-      startSyncLoop(db)
-      return
-    }
-
-    /* Restarts into the copy when it works. Not after a person has had to
-       wait through the feed for a shop of any size. */
-    if (await takeACopy(db, await mineToGiveOut())) return
-
-    /* Everything, in batches, through the loop the app already runs rather than
-       a second path that could differ from it. `force` because the loop's own
-       backoff has no opinion yet about a peer it has never met. */
-    await runOnce(db, true)
-
-    await loadRegister()
-    await applyAppearance()
-    setFeatures(await loadFeatures(db))
-    setPolicy(await loadStockPolicy(db))
-    setRound(await loadRounding(db))
-    await refreshScheme()
-    startSyncLoop(db)
-    /* Not `ready` yet. That swaps the join screen for the sign-in one, and the
-       join screen still has to ask which counter this machine is -- skipped,
-       the machine falls back to the other till's counter and both mint the
-       same invoice numbers. The join screen reloads once that is answered. */
-  }
 
   async function completeSetup(input: { shopName: string; password: string; withDemo: boolean }) {
     const { adminId, recoveryCode } = await firstRun(db, { shopName: input.shopName, adminPassword: input.password })
     if (input.withDemo) await seedDemoData(db, adminId)
     await loadRegister()
     await applyAppearance()
-    setFeatures(await loadFeatures(db))
-    setPolicy(await loadStockPolicy(db))
-    setRound(await loadRounding(db))
-    await refreshScheme()
+    await rules.reload()
     /* Not `ready` yet: the setup screen shows the recovery code first, once,
        and `enterShop` is what it calls when the owner has written it down. */
     return { recoveryCode }
@@ -471,11 +354,11 @@ export function CoreProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{
       db, status, user, registerId, registerName,
       shop, refreshShop, shopName: shop.name,
-      features, stockPolicy, rounding, backup,
-      taxScheme, taxSchemeAsked, setTaxSchemeTo,
-      setFeatureFlag, setStockPolicyTo, setRoundingTo,
+      features: rules.features, stockPolicy: rules.stockPolicy, rounding: rules.rounding, backup,
+      taxScheme: rules.taxScheme, taxSchemeAsked: rules.taxSchemeAsked, setTaxSchemeTo: rules.setTaxSchemeTo,
+      setFeatureFlag: rules.setFeatureFlag, setStockPolicyTo: rules.setStockPolicyTo, setRoundingTo: rules.setRoundingTo,
       reloadRegister: loadRegister, setUser, completeSetup, enterShop,
-      joinShop, askToJoinShop, waitToJoinShop,
+      joinShop: joining.joinShop, askToJoinShop: joining.askToJoinShop, waitToJoinShop: joining.waitToJoinShop,
     }}>
       {children}
     </Ctx.Provider>
