@@ -87,7 +87,7 @@ function renderBlock(
       const out = [ALIGN_CENTER, MODE_TALL, cut(label, Math.floor(width / 2)), LF, MODE_NORMAL]
       // Rule 49. Small print, but print: it is the sentence that makes a Bill
       // of Supply legal rather than a tax invoice missing its tax.
-      if (doc.schemeStatement) out.push(MODE_SMALL, wrap(rewordIt(doc.schemeStatement), smallColumns(width)), MODE_NORMAL)
+      if (doc.schemeStatement && block.opts?.schemeLine !== false) out.push(MODE_SMALL, wrap(rewordIt(doc.schemeStatement), smallColumns(width)), MODE_NORMAL)
       out.push(ALIGN_LEFT)
       return out.join('')
     }

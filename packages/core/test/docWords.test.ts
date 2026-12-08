@@ -64,6 +64,16 @@ describe('the words on a roll', () => {
     expect(roll(composition, { composition: '   ' })).toContain('not eligible to collect tax')
   })
 
+  it('leaves the sentence off when the shop switches it off, on both papers', () => {
+    const off = (f: DocFormat): DocFormat => ({
+      ...f, blocks: f.blocks.map((b) => (b.kind === 'title' ? { ...b, opts: { ...b.opts, schemeLine: false } } : b)),
+    })
+    const text = visibleLines(buildReceipt(composition, off(STANDARD_RECEIPT))).join(' | ')
+    expect(text).toContain('Bill of Supply')
+    expect(text).not.toContain('not eligible')
+    expect(buildInvoiceHtml(composition, off(STANDARD_INVOICE))).not.toContain('not eligible')
+  })
+
   it('keeps every line inside the paper, however long the word', () => {
     const lines = visibleLines(buildReceipt(doc, { ...STANDARD_RECEIPT, words: { qty: 'Quantity sold', total: 'The grand total due' } }))
     const mine = lines.filter((l) => /Quantity|grand/.test(l))

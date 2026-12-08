@@ -11,14 +11,30 @@ export function BlockOptions({ block, onChange }: {
   switch (block.kind) {
     case 'title':
       return (
-        <Field label="Words across the top">
-          <input
-            className="input"
-            value={block.opts?.label ?? ''}
-            placeholder="TAX INVOICE"
-            onChange={(e) => onChange({ ...block.opts, label: e.target.value })}
-          />
-        </Field>
+        <div className="block-opts">
+          <Field label="Words across the top">
+            <input
+              className="input"
+              value={block.opts?.label ?? ''}
+              placeholder="TAX INVOICE"
+              onChange={(e) => onChange({ ...block.opts, label: e.target.value })}
+            />
+          </Field>
+          <label className="block-check">
+            <input
+              type="checkbox"
+              checked={block.opts?.schemeLine !== false}
+              onChange={(e) => onChange({ ...block.opts, schemeLine: e.target.checked })}
+            />
+            Print the composition sentence under the title
+          </label>
+          {block.opts?.schemeLine === false && (
+            <p className="block-note bad">
+              Off. GST rules ask a composition dealer to print this sentence on every bill of
+              supply; a bill without it can be questioned in an inspection.
+            </p>
+          )}
+        </div>
       )
 
     case 'text':

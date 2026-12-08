@@ -44,6 +44,12 @@ export interface BlockOpts {
    * it -- a shop that turned batches off is not asked twice.
    */
   batchLine?: boolean
+  /**
+   * `title`: the composition dealer's sentence under the title. Absent is on.
+   * The shop's to switch off -- the law asks for it on a bill of supply, and
+   * the designer says so beside the switch -- but never by clearing a box.
+   */
+  schemeLine?: boolean
 }
 
 /** Whether the items block prints each line's batch, for a shop whose batch switch is `batchesOn`. */

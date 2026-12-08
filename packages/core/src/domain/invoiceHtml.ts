@@ -114,7 +114,7 @@ function renderBlock(block: Block, doc: ReceiptDoc, say: (key: WordKey) => strin
       // Rule 49's statement belongs with the title it qualifies, not in the
       // footer where a reader has stopped looking.
       return `<h1 class="title">${esc(label)}</h1>${
-        doc.schemeStatement ? `<p class="scheme">${esc(re(doc.schemeStatement))}</p>` : ''}`
+        doc.schemeStatement && block.opts?.schemeLine !== false ? `<p class="scheme">${esc(re(doc.schemeStatement))}</p>` : ''}`
     }
 
     case 'meta':
