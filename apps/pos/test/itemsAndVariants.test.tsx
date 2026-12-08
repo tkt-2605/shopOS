@@ -98,7 +98,7 @@ describe("an item's page", () => {
     render(<Inventory />)
     await waitFor(() => rowOf('XO pen'))
     fireEvent.click(screen.getByRole('button', { name: 'Open the variants of XO pen' }))
-    fireEvent.click(within(rowOf('Black')).getByRole('button', { name: 'Open' }))
+    fireEvent.click(rowOf('Black'))
 
     expect(await screen.findByRole('tab', { name: /Variants/, selected: true })).toBeTruthy()
     expect(screen.getByText('XO pen', { selector: 'div' })).toBeTruthy()
@@ -109,7 +109,7 @@ describe("an item's page", () => {
   it('renames a variant from the table, and the item it is follows', async () => {
     render(<Inventory />)
     await waitFor(() => rowOf('XO pen'))
-    fireEvent.click(within(rowOf('XO pen')).getByRole('button', { name: 'Open' }))
+    fireEvent.click(rowOf('XO pen'))
     fireEvent.click(await screen.findByRole('tab', { name: /Variants/ }))
     const box = await screen.findByLabelText('Name of Red')
     fireEvent.change(box, { target: { value: 'Green' } })
@@ -124,7 +124,7 @@ describe("an item's page", () => {
   it('keeps a page message on the page, in red when nothing was saved', async () => {
     render(<Inventory />)
     await waitFor(() => rowOf('A4 Copier Paper'))
-    fireEvent.click(within(rowOf('A4 Copier Paper')).getByRole('button', { name: 'Open' }))
+    fireEvent.click(rowOf('A4 Copier Paper'))
     fireEvent.click(await screen.findByRole('tab', { name: /Price/ }))
     fireEvent.change(document.getElementById('p-mrp') ?? screen.getByLabelText(/MRP/), { target: { value: 'twelve' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

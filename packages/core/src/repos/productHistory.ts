@@ -1,4 +1,4 @@
-import { eq, and, desc, asc, sql, between } from 'drizzle-orm'
+import { eq, and, desc, asc, sql, between, inArray } from 'drizzle-orm'
 import type { SqlDriver } from '../db/driver.js'
 import { q, schema } from '../db/q.js'
 import type { Money } from '../money.js'
@@ -40,6 +40,8 @@ const ROW_VALUE = sql<Money>`COALESCE(ABS(${schema.stockLedger.valueChange}), CA
 ) AS INTEGER))`
 
 export interface StockMovement {
+  /** Which product moved: one of a family's variants, when a family is read together. */
+  productId: string
   at: string
   postingDate: string
   /** `bill`, `stock_entry`, `sales_return`, or one of those with `_reversal`. */
@@ -72,14 +74,19 @@ export interface StockMovement {
  * cannot be used to investigate it.
  */
 export async function productHistory(
-  db: SqlDriver, productId: string, limit = 200,
+  db: SqlDriver, productId: string | readonly string[], limit = 200,
 ): Promise<StockMovement[]> {
+  /* A family is read together: an item and its variants, whose sales and
+     purchases are each the variant's own. */
+  const ids = typeof productId === 'string' ? [productId] : [...productId]
+  if (ids.length === 0) return []
   /* raw: the document number lives in a different table per voucher type, which
      is a discriminated union the builder has no way to express. Four left joins
      and a COALESCE says it once; the alternative is four queries and a merge in
      JavaScript for a column that is one string. */
   return db.query<StockMovement>(
-    `SELECT l.created_at                       AS at,
+    `SELECT l.product_id                       AS productId,
+            l.created_at                       AS at,
             l.posting_date                     AS postingDate,
             l.voucher_type                     AS voucherType,
             l.voucher_id                       AS voucherId,
@@ -98,10 +105,10 @@ export async function productHistory(
        LEFT JOIN stock_entries  e ON e.id = l.voucher_id
        LEFT JOIN sales_returns  r ON r.id = l.voucher_id
        LEFT JOIN users          u ON u.id = l.created_by
-      WHERE l.product_id = ?
+      WHERE l.product_id IN (${ids.map(() => '?').join(', ')})
       ORDER BY l.posting_date DESC, l.id DESC
       LIMIT ?`,
-    [deviceId() ?? '', productId, limit],
+    [deviceId() ?? '', ...ids, limit],
   )
 }
 
@@ -132,8 +139,9 @@ export interface ProductProfit {
  * with two CTEs; for a single product two queries say it more plainly.
  */
 export async function productProfit(
-  db: SqlDriver, productId: string, range: DateRange,
+  db: SqlDriver, productId: string | readonly string[], range: DateRange,
 ): Promise<ProductProfit> {
+  const ids = typeof productId === 'string' ? [productId] : [...productId]
   const onRegister = range.registerId
     ? [eq(schema.bills.registerId, range.registerId)]
     : []
@@ -146,7 +154,7 @@ export async function productProfit(
     .from(schema.billItems)
     .innerJoin(schema.bills, eq(schema.bills.id, schema.billItems.billId))
     .where(and(
-      eq(schema.billItems.productId, productId),
+      inArray(schema.billItems.productId, ids),
       eq(schema.bills.docstatus, SUBMITTED),
       between(schema.bills.postingDate, range.from, range.to),
       ...onRegister,
@@ -160,7 +168,7 @@ export async function productProfit(
     .from(schema.stockLedger)
     .innerJoin(schema.bills, eq(schema.bills.id, schema.stockLedger.voucherId))
     .where(and(
-      eq(schema.stockLedger.productId, productId),
+      inArray(schema.stockLedger.productId, ids),
       eq(schema.stockLedger.voucherType, 'bill'),
       eq(schema.bills.docstatus, SUBMITTED),
       between(schema.bills.postingDate, range.from, range.to),

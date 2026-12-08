@@ -191,7 +191,9 @@ export function ItemPage({ item, tab: startTab, highlightId, categories, ladders
       </div></div>
 
       {history && (
-        <ProductHistory productId={history.id} name={history.name} baseUnit={history.baseUnit} onClose={() => setHistory(null)} />
+        <ProductHistory productId={history.id} name={history.name} baseUnit={history.baseUnit}
+          family={history.id === row.id ? variants.map((v) => ({ id: v.id, label: v.variantLabel ?? v.name })) : []}
+          onClose={() => setHistory(null)} />
       )}
       {batches && (
         <ProductBatches productId={row.id} name={row.name} baseUnit={row.baseUnit} onHand={row.qtyOnHand} onClose={() => setBatches(false)} />

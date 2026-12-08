@@ -41,26 +41,36 @@ interface Loaded {
   movements: StockMovement[]
 }
 
+/** One of a family's variants, read with the item it belongs to. */
+export interface FamilyMember { id: string; label: string }
+
 export function ProductHistory({
-  productId, name, baseUnit, onClose,
+  productId, name, baseUnit, family = [], onClose,
 }: {
   productId: string
   name: string
   baseUnit: string
+  /** The item's variants: their sales and purchases are each the variant's own, and the item's history is all of them. */
+  family?: readonly FamilyMember[]
   onClose: () => void
 }) {
   const { db } = useCore()
   const [data, setData] = useState<Loaded | null>(null)
 
+  const ids = [productId, ...family.map((f) => f.id)]
+  const key = ids.join(',')
   const load = useCallback(async () => {
-    const [valuation, month, ever, movements] = await Promise.all([
-      productValuation(db, productId),
-      productProfit(db, productId, monthToDate()),
-      productProfit(db, productId, ALL_TIME),
-      productHistory(db, productId),
+    const all = key.split(',')
+    const [valuations, month, ever, movements] = await Promise.all([
+      Promise.all(all.map((id) => productValuation(db, id))),
+      productProfit(db, all, monthToDate()),
+      productProfit(db, all, ALL_TIME),
+      productHistory(db, all),
     ])
-    setData({ valuation, month, ever, movements })
-  }, [db, productId])
+    setData({ valuation: together(valuations), month, ever, movements })
+  }, [db, key])
+  const labels = new Map<string, string>([[productId, 'The item itself'], ...family.map((f) => [f.id, f.label] as const)])
+  const several = family.length > 0
 
   useEffect(() => { void load() }, [load])
   /* A sale at another counter moves this item while the window is open. */
@@ -142,7 +152,7 @@ export function ProductHistory({
           <table>
             <thead>
               <tr>
-                <th>Date</th><th>Document</th>
+                <th>Date</th>{several && <th>Variant</th>}<th>Document</th>
                 <th className="r">In</th><th className="r">Out</th>
                 <th className="r">Rate</th><th className="r">Value</th>
                 <th className="r">Balance</th><th>By</th>
@@ -152,6 +162,7 @@ export function ProductHistory({
               {data.movements.map((m) => (
                 <tr key={`${m.voucherId}-${m.at}-${m.qtyChange}`}>
                   <td className="num">{m.postingDate}</td>
+                  {several && <td>{labels.get(m.productId) ?? '—'}</td>}
                   <td>
                     {m.docNo ?? <span className="src">—</span>}
                     <div className="src">{describe(m)}</div>
@@ -179,7 +190,7 @@ export function ProductHistory({
               ))}
               {data.movements.length === 0 && (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={several ? 9 : 8}>
                     <Empty>This item has never moved. Bring stock in to start its history.</Empty>
                   </td>
                 </tr>
@@ -190,6 +201,19 @@ export function ProductHistory({
       )}
     </Modal>
   )
+}
+
+/**
+ * A family's shelf, from each variant's own moving average: the quantities and
+ * values add, and the average is what the total value buys of the total count.
+ */
+function together(vs: readonly Valuation.Valuation[]): Valuation.Valuation {
+  if (vs.length === 1) return vs[0]!
+  const qtyOnHand = vs.reduce((n, v) => n + v.qtyOnHand, 0) as Valuation.Valuation['qtyOnHand']
+  const totalValue = vs.reduce((n, v) => n + v.totalValue, 0) as Valuation.Valuation['totalValue']
+  const averageCost = (qtyOnHand > 0
+    ? Math.round((totalValue * Quantity.QTY_SCALE) / qtyOnHand) : 0) as Valuation.Valuation['averageCost']
+  return { qtyOnHand, totalValue, averageCost, lastKnownCost: null }
 }
 
 /** What kind of movement it was, in the words the screens that made it use. */

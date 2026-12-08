@@ -27,6 +27,7 @@ function blank(over: Partial<ProductProfit> = {}): ProductProfit {
 
 function move(over: Partial<StockMovement> = {}): StockMovement {
   return {
+    productId: 'p1',
     at: '2026-09-19T10:00:00.000Z',
     postingDate: '2026-09-19',
     voucherType: 'stock_entry',

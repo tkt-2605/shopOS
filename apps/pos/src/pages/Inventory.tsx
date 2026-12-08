@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import {
   Quantity, Tax, Permissions, searchProducts, recomputeStock, listCategories, renameCategory, removeCategory,
   laddersFor, defaultPriceListId, Ladder, productsByIds, familyTotals, familyVersions, planRemoval, removeProducts,
@@ -250,7 +250,21 @@ export default function Inventory() {
   }
 
   const listed = familyRows(rows, parents, term.trim() !== '')
-  const cols = (features.tieredPricing ? 10 : 9) + (ticking ? 1 : 0)
+  /* A row opens its item wherever it is clicked, or ticks it while ticking; a
+     click on something of its own -- the caret, a box -- is that thing's. */
+  const opener = (open: () => void, tickIt: () => void) => {
+    const act = () => (ticking ? tickIt() : open())
+    return {
+      onClick: (e: MouseEvent) => {
+        if ((e.target as HTMLElement).closest('button, input, a, select, label')) return
+        act()
+      },
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); act() }
+      },
+    }
+  }
+  const cols = (features.tieredPricing ? 9 : 8) + (ticking ? 1 : 0)
   const listedIds = listed.map((l) => l.item.id)
   const allTicked = listedIds.length > 0 && listedIds.every((id) => chosen.has(id))
 
@@ -325,7 +339,7 @@ export default function Inventory() {
               )}
               <th>Item</th><th>Barcode</th>{features.tieredPricing && <th>Cheaper by quantity</th>}
               <th>HSN</th><th className="r">GST</th><th className="r">MRP</th><th className="r" title={`The last price paid, or your cost price if newer; ${costMode === 'with' ? 'with' : 'before'} GST`}>Cost</th><th className="r">Rate</th>
-              <th className="r">On hand</th><th />
+              <th className="r">On hand</th>
             </tr>
           </thead>
           <tbody>
@@ -336,7 +350,7 @@ export default function Inventory() {
               const onHand = (p.qtyOnHand + (family?.qty ?? 0)) as Quantity.Qty
               const toggle = () => setOpen((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n })
               return [
-                <tr key={p.id} className={isFamily ? 'family-row' : undefined}>
+                <tr key={p.id} className={`opens${isFamily ? ' family-row' : ''}`} tabIndex={0} {...opener(() => void openItem(p), () => void tickWithVariants([p.id], !chosen.has(p.id)))}>
                   {ticking && (
                     <td><input type="checkbox" aria-label={`Tick ${p.name}`} checked={chosen.has(p.id)} onChange={() => void tickWithVariants([p.id], !chosen.has(p.id))} /></td>
                   )}
@@ -371,10 +385,9 @@ export default function Inventory() {
                   <td className="r num" style={{ color: onHand <= 0 ? 'var(--danger)' : undefined }}>
                     {Quantity.formatQty(onHand)} {p.baseUnit}
                   </td>
-                  <td className="r"><button className="btn ghost sm" onClick={() => void openItem(p)}>Open</button></td>
                 </tr>,
                 ...(shown ? variants.map((v) => (
-                  <tr key={v.id} className={`variant-row${marked.has(v.id) ? ' marked' : ''}`}>
+                  <tr key={v.id} className={`opens variant-row${marked.has(v.id) ? ' marked' : ''}`} tabIndex={0} {...opener(() => void openItem(v), () => tick(v.id))}>
                     {ticking && (
                       <td><input type="checkbox" aria-label={`Tick ${v.name}`} checked={chosen.has(v.id)} onChange={() => tick(v.id)} /></td>
                     )}
@@ -390,7 +403,6 @@ export default function Inventory() {
                     <td className="r num" style={{ color: v.qtyOnHand <= 0 ? 'var(--danger)' : undefined }}>
                       {Quantity.formatQty(v.qtyOnHand)} {v.baseUnit}
                     </td>
-                    <td className="r"><button className="btn ghost sm" onClick={() => void openItem(v)}>Open</button></td>
                   </tr>
                 )) : []),
               ]

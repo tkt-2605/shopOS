@@ -227,3 +227,25 @@ describe('items with no cost basis at all', () => {
     expect(await noCostBasis(fx.db)).toHaveLength(0)
   })
 })
+
+describe('a family read together', () => {
+  it("is every variant's movements and profit, each row saying whose", async () => {
+    const first = product
+    await stockIn(10, rupees(60))
+    await sell(2)
+    const other = await makeProduct(fx.db, { baseRate: rupees(100), taxRateBp: 0 })
+    product = other
+    await stockIn(5, rupees(70))
+    await sell(1)
+
+    const rows = await productHistory(fx.db, [first, other])
+    expect(rows).toHaveLength(4)
+    expect(new Set(rows.map((r) => r.productId))).toEqual(new Set([first, other]))
+    expect((await productHistory(fx.db, first)).every((r) => r.productId === first)).toBe(true)
+
+    const both = await productProfit(fx.db, [first, other], range())
+    expect(both.qtySold).toBe(fromUnits(3))
+    expect(both.revenue).toBe(rupees(300))
+    expect(both.cost).toBe(rupees(190))
+  })
+})
