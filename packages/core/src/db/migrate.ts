@@ -51,6 +51,64 @@ export class SchemaUnversionedError extends Error {
 const SENTINEL_TABLES = ['bills', 'bill_items', 'products', 'registers', 'doc_sequences']
 
 /**
+ * The line a migration starts with when it rebuilds a table other tables point at.
+ *
+ * SQLite changes a CHECK or adds a foreign key only by building the table
+ * again: a new table, the rows copied, the old one dropped, the new one
+ * renamed. With foreign keys on, which every connection here has, dropping the
+ * old table first deletes its rows -- and every `ON DELETE CASCADE` child goes
+ * with them. Rebuilding `bills` that way empties `bill_payments` without a word.
+ * Proven on 9 Dec before the first such rebuild was written.
+ *
+ * So a migration that says this is run the way SQLite's own instructions give
+ * (https://sqlite.org/lang_altertable.html, "other kinds of table schema
+ * changes"): foreign keys off for the connection, the work in one transaction,
+ * `legacy_alter_table` on so the rename leaves the triggers of other tables
+ * alone (they name the table, which is back by the end), and every foreign key
+ * in the file checked before it commits. A single dangling link and nothing
+ * is kept.
+ */
+export const KEYS_OFF = '-- shopos: rebuilds a parent table'
+
+function rebuildsAParent(sql: string): boolean {
+  return sql.trimStart().startsWith(KEYS_OFF)
+}
+
+/** A rebuild left a row pointing at nothing, so it was not kept. */
+export class RebuildBrokeLinksError extends Error {
+  readonly code = 'REBUILD_BROKE_LINKS'
+  constructor(readonly migration: string, readonly links: Array<{ table: string; parent: string }>) {
+    super(
+      `Migration ${migration} would leave ${links.length} row(s) pointing at nothing `
+        + `(first: ${links[0]?.table} -> ${links[0]?.parent}). Nothing was changed.`,
+    )
+    this.name = 'RebuildBrokeLinksError'
+  }
+}
+
+async function migrateWithKeysOff(db: SqlDriver, m: Migration): Promise<void> {
+  /* Outside the transaction: SQLite ignores this pragma inside one. The till
+     has one connection and migrates before anything else uses it, so nothing
+     else writes while the keys are off -- and the finally puts them back. */
+  await db.execute('PRAGMA foreign_keys = OFF')
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute('PRAGMA legacy_alter_table = ON')
+      for (const statement of splitStatements(m.sql)) {
+        await tx.execute(statement)
+      }
+      const broken = await tx.query<{ table: string; parent: string }>('PRAGMA foreign_key_check')
+      if (broken.length > 0) throw new RebuildBrokeLinksError(m.name, broken)
+      await tx.execute('PRAGMA legacy_alter_table = OFF')
+      await tx.execute(`PRAGMA user_version = ${m.version}`)
+    })
+  } finally {
+    await db.execute('PRAGMA legacy_alter_table = OFF')
+    await db.execute('PRAGMA foreign_keys = ON')
+  }
+}
+
+/**
  * Migrations are immutable once released. Editing a shipped migration means two
  * shops with the same user_version have different schemas — the exact drift the
  * previous system died of. Add a new file instead.
@@ -89,13 +147,17 @@ export async function migrate(
   if (pending.length === 0) return current
 
   for (const m of pending) {
-    await db.transaction(async (tx) => {
-      for (const statement of splitStatements(m.sql)) {
-        await tx.execute(statement)
-      }
-      // PRAGMA will not bind a parameter, and the value is a validated integer.
-      await tx.execute(`PRAGMA user_version = ${m.version}`)
-    })
+    if (rebuildsAParent(m.sql)) {
+      await migrateWithKeysOff(db, m)
+    } else {
+      await db.transaction(async (tx) => {
+        for (const statement of splitStatements(m.sql)) {
+          await tx.execute(statement)
+        }
+        // PRAGMA will not bind a parameter, and the value is a validated integer.
+        await tx.execute(`PRAGMA user_version = ${m.version}`)
+      })
+    }
 
     /* Guarded, and after the commit. A caller that wants to be told what
        happened must not be able to stop it happening — an exception thrown by a
