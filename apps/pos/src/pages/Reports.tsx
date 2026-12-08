@@ -14,7 +14,8 @@ import { type Data, type Tab, describe, rupeeCell, tableFor } from './reports/ta
 import {
   BooksTable, DaysTable, DrawerTable, MarginTable, ProductsTable, StaffTable, TaxTable, TendersTable,
 } from './reports/tables'
-import { EVERYTHING, LedgerFilters, LedgerTable, type LedgerView } from './reports/LedgerTable'
+import { EVERYTHING, LedgerFilters, useParties, type LedgerView } from './reports/LedgerTable'
+import { PartyLedger } from './reports/PartyLedger'
 import { loadReportData, gstDetailCsv } from './reports/loadData'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -39,6 +40,7 @@ export default function Reports() {
   const [registers, setRegisters] = useState<Register[]>([])
   const [tab, setTab] = useState<Tab>('days')
   const [ledgerView, setLedgerView] = useState<LedgerView>(EVERYTHING)
+  const parties = useParties(db)
   const [data, setData] = useState<Data | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -340,8 +342,8 @@ export default function Reports() {
             {tab === 'drawer' && <DrawerTable rows={data.sessions} />}
             {tab === 'books' && <BooksTable pl={data.pl} bs={data.bs} checks={data.checks} asOf={range.to} />}
             {tab === 'ledger' && <>
-              <LedgerFilters db={db} view={ledgerView} onChange={setLedgerView} />
-              <LedgerTable ledger={data.ledger} />
+              <LedgerFilters view={ledgerView} parties={parties} onChange={setLedgerView} />
+              <PartyLedger db={db} view={ledgerView} parties={parties} range={range} ledger={data.ledger} />
             </>}
           </Card>
 

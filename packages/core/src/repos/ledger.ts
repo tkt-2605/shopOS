@@ -150,6 +150,36 @@ export async function partyBalance(
   return naturalBalance(kind, row?.debit ?? 0, row?.credit ?? 0) as Money
 }
 
+/**
+ * Who the books name, and how often: a customer or supplier appears on an entry
+ * only for what went through their account -- credit taken, paid against,
+ * handed back -- never for a bill paid at the counter. Keyed `customer:<id>`
+ * or `supplier:<id>`, as the ledger page's filter is.
+ */
+export async function ledgerParties(db: SqlDriver): Promise<Map<string, number>> {
+  // raw: a count per party over the partial party index; nothing to build.
+  const rows = await db.query<{ party: string; n: number }>(
+    `SELECT party_type || ':' || party_id AS party, COUNT(*) AS n
+       FROM gl_entries WHERE party_id IS NOT NULL GROUP BY party_type, party_id`,
+  )
+  return new Map(rows.map((r) => [r.party, r.n]))
+}
+
+/** Bills a customer paid in full at the counter over a range: on no account, and on their statement. */
+export async function paidAtCounter(
+  db: SqlDriver, customerId: string, range: { from: string; to: string },
+): Promise<number> {
+  // raw: one count with a NOT EXISTS the builder says no more plainly.
+  const row = await db.get<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM bills b
+      WHERE b.customer_id = ? AND b.docstatus = 1 AND b.kind = 'sale'
+        AND b.posting_date BETWEEN ? AND ?
+        AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.bill_id = b.id AND p.method = 'credit')`,
+    [customerId, range.from, range.to],
+  )
+  return row?.n ?? 0
+}
+
 /** What each kind of document is called on the ledger page. */
 export const VOUCHER_LABEL: Readonly<Record<string, string>> = {
   bill: 'Bill',

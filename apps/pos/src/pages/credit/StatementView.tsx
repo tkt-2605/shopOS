@@ -13,11 +13,13 @@ export function StatementView({ statement, from, to, onFrom, onTo }: {
   statement: CustomerAccount
   from: string
   to: string
-  onFrom: (date: string) => void
-  onTo: (date: string) => void
+  /** Left out where the window is chosen elsewhere -- the reports page's own range. */
+  onFrom?: (date: string) => void
+  onTo?: (date: string) => void
 }) {
   return (
     <>
+      {onFrom && onTo && <>
       {/* The hint belongs under the row, not under one field. A `Field`
           with a hint is a line taller than one without, and in a
           `flex-end` row that lifted the From box a whole line above the
@@ -41,6 +43,7 @@ export function StatementView({ statement, from, to, onFrom, onTo }: {
       <div className="hint" style={{ marginTop: 6 }}>
         Blank means the whole account.
       </div>
+      </>}
 
       <table>
         <thead>
