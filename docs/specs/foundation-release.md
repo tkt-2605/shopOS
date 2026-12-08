@@ -104,6 +104,38 @@ These three rebuild `bill_payments`, `payment_entries`, `sales_returns`,
 append-only triggers (submitted bills are final), and each is recreated
 exactly as it is, which a test compares against the current schema.
 
+### Built, 9 Dec 2026, on the branch `foundation-break`
+
+Held on its own branch so nothing tagged from `phase-2-foundations` carries
+it. Merged only when the owner says so.
+
+- **The runner first (21e0131).** Rebuilding a table other tables point at
+  the way 078 rebuilt `document_fulfilments` deletes the old table's rows on
+  the drop, and every `ON DELETE CASCADE` child with them: rebuilding `bills`
+  would have emptied `bill_payments`. Shown on a throwaway database before a
+  line of the release was written. A migration whose first line is
+  `KEYS_OFF` (`db/migrate.ts`) now runs with foreign keys off for the
+  connection, `legacy_alter_table` on, and `PRAGMA foreign_key_check` before
+  it commits; one dangling link and nothing is kept. The till's one Rust
+  connection makes this safe. **The libSQL driver (Phase 6) has not been
+  checked for it and must be before a cloud till migrates through it.**
+- **095, ways to pay (e15dafe).** `payment_methods`, each naming its account;
+  cheque and bank transfer post to "UPI and bank transfers" (decided 9 Dec).
+  The counter has Cheque and Bank transfer buttons; "Card/NEFT" is Card.
+- **096, kinds (25a31d0).** `document_kinds`, `stock_entry_types`,
+  `bill_kinds`.
+- **097, batch links (a207c32).** The link on `stock_entry_batches.item_id`,
+  stray rows cleared first, and a same-item guard on purchase batch rows,
+  bill lines and batch movements.
+
+Each rebuilt CREATE is generated from the migrated schema with only the
+CHECK swapped, and every index and trigger comes back word for word. Over the
+real-shop fixture the upgrade loses nothing and the GST export is unchanged.
+
+Still to do before any shop: preflight on a copy of each shop's database,
+the release pair test for a breaking pair, and the four local tills updated
+main first.
+
 ## How it is checked before any shop takes it
 
 - **Preflight on a copy of each shop's database** (`support.ts preflight`,
