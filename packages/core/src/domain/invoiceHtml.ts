@@ -4,7 +4,7 @@ import {
   BILL_WORDING, formatRate,
   type DocWording, type ReceiptDoc, type ReceiptItem,
 } from './receipt.js'
-import { fillTokens, PAPER, usesTemplate, type Block, type DocFormat } from './docFormat.js'
+import { fillTokens, printsBatchLine, PAPER, usesTemplate, type Block, type DocFormat } from './docFormat.js'
 import { renderTemplate, templateData } from './htmlTemplate.js'
 import { savingsOf } from './receipt/doc.js'
 import { extraBlock } from './printBlocks.js'
@@ -142,6 +142,7 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
 
     case 'items': {
       const has = columnsFor(doc)
+      const batchLine = printsBatchLine(block.opts, doc.batchesOn)
 
       return `<table class="items"><thead><tr>
         <th class="c-no">#</th>
@@ -156,7 +157,7 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
         ${has.cess ? '<th class="c-num">Cess</th>' : ''}
         <th class="c-num">Amount</th>
       </tr></thead><tbody>
-        ${doc.items.map((item, i) => itemRow(item, i, has)).join('')}
+        ${doc.items.map((item, i) => itemRow(item, i, has, batchLine)).join('')}
       </tbody></table>`
     }
 
@@ -341,10 +342,10 @@ function columnsFor(doc: ReceiptDoc): Columns {
   }
 }
 
-function itemRow(item: ReceiptItem, index: number, has: Columns): string {
+function itemRow(item: ReceiptItem, index: number, has: Columns, batchLine = true): string {
   return `<tr>
     <td class="c-no">${index + 1}</td>
-    <td class="c-name">${esc(item.name)}${item.batch ? `<div class="c-batch">${esc(item.batch)}</div>` : ''}</td>
+    <td class="c-name">${esc(item.name)}${batchLine && item.batch ? `<div class="c-batch">${esc(item.batch)}</div>` : ''}</td>
     ${has.hsn ? `<td class="c-hsn">${esc(item.hsnCode ?? '')}</td>` : ''}
     <td class="c-num">${esc(`${formatQty(item.qty)} ${item.saleUnit}`)}</td>
     <td class="c-num">${esc(fmtMoney(item.rate))}${

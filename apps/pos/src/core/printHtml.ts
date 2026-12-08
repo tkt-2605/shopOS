@@ -1,6 +1,6 @@
 import {
   buildInvoiceHtml, formatFor, loadBillDetail, loadBillLoyalty, loadDocument, loadReturnDetail, loadShopProfile,
-  loadTaxScheme, billWording, schemeStatement, rateSummaryOf, stateName, batchTextFor,
+  loadTaxScheme, billWording, schemeStatement, rateSummaryOf, stateName, batchTextFor, isOn,
   type SqlDriver, type ReceiptDoc, type ReceiptItem, type BillDetailItem,
   type DocWording, type DocumentKind, type PlaceOfSupply, type ReturnDetailItem,
 } from '@shopos/core'
@@ -324,6 +324,7 @@ export async function sheetDocFor(db: SqlDriver, billId: string): Promise<Receip
     cashier: bill.createdBy,
     customerName: bill.customerName,
     ...(await loadBillLoyalty(db, billId, bill.customerId) ?? {}),
+    batchesOn: await isOn(db, 'batchExpiry'),
     items,
     subtotal: bill.subtotal,
     discount: bill.discount,

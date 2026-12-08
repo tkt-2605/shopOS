@@ -37,6 +37,17 @@ export interface BlockOpts {
    * MRP. Absent is on, which is what every receipt printed before the switch.
    */
   mrpSaving?: boolean
+  /**
+   * `items`: the "Batch B101 Exp 03/2027" line under an item that came out of
+   * a batch. Absent follows the shop's batch switch: on with it, off without
+   * it -- a shop that turned batches off is not asked twice.
+   */
+  batchLine?: boolean
+}
+
+/** Whether the items block prints each line's batch, for a shop whose batch switch is `batchesOn`. */
+export function printsBatchLine(opts: BlockOpts | undefined, batchesOn: boolean | undefined): boolean {
+  return opts?.batchLine ?? batchesOn !== false
 }
 
 export interface Block {

@@ -1,7 +1,7 @@
 import { type Money, format as fmtMoney, inWords } from '../../money.js'
 import { QTY_SCALE, formatQty } from '../../quantity.js'
 import type { Block, DocFormat } from '../docFormat.js'
-import { rollColumns, STANDARD_RECEIPT, fillTokens } from '../docFormat.js'
+import { rollColumns, STANDARD_RECEIPT, fillTokens, printsBatchLine } from '../docFormat.js'
 import { formatRate, savingsOf, type ReceiptDoc, type ReceiptItem } from './doc.js'
 import { factsFor, formatDateTime } from '../docText.js'
 import { rasterCommand } from './raster.js'
@@ -117,7 +117,8 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
         rule('-', width),
       ]
       const mrpSaving = block.opts?.mrpSaving !== false
-      doc.items.forEach((item, i) => out.push(itemRows(i, item, width, mrpSaving)))
+      const batchLine = printsBatchLine(block.opts, doc.batchesOn)
+      doc.items.forEach((item, i) => out.push(itemRows(i, item, width, mrpSaving, batchLine)))
       out.push(rule('-', width))
       return out.join('')
     }
@@ -239,7 +240,7 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
   }
 }
 
-function itemRows(index: number, item: ReceiptItem, width = WIDTH, mrpSaving = true): string {
+function itemRows(index: number, item: ReceiptItem, width = WIDTH, mrpSaving = true, batchLine = true): string {
   const sno = String(index + 1).padStart(SNO)
   const col = itemColumn(width)
   const name = cut(item.name, width - INDENT)
@@ -252,7 +253,7 @@ function itemRows(index: number, item: ReceiptItem, width = WIDTH, mrpSaving = t
 
   let rows = `${sno} ${name}${LF}${' '.repeat(INDENT)}${qty}${rate}${amount}${LF}`
 
-  if (item.batch) rows += `${' '.repeat(INDENT)}${cut(item.batch, width - INDENT)}${LF}`
+  if (batchLine && item.batch) rows += `${' '.repeat(INDENT)}${cut(item.batch, width - INDENT)}${LF}`
 
   /* Only against a shelf price. A rate quoted before tax is not comparable with
      an MRP that has the tax in it, and the "saving" would be the tax. */

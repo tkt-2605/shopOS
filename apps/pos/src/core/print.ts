@@ -3,7 +3,7 @@ import { deviceSetting, setDeviceSetting } from './device'
 import { logoRaster, logoBlockOf } from './logoRaster'
 import {
   Receipt, loadShopProfile, loadBillDetail, loadBillLoyalty, loadCustomer, customerAccount, customerStatement, businessDate, formatFor,
-  loadTaxScheme, billWording, schemeStatement, rateSummaryOf, batchTextFor,
+  loadTaxScheme, billWording, schemeStatement, rateSummaryOf, batchTextFor, isOn,
   type SqlDriver, type ReceiptDoc, type ReceiptItem,
 } from '@shopos/core'
 
@@ -131,6 +131,7 @@ export async function printBill(db: SqlDriver, billId: string): Promise<PrintRes
     cashier: bill.createdBy,
     customerName: bill.customerName,
     ...(await loadBillLoyalty(db, billId, bill.customerId) ?? {}),
+    batchesOn: await isOn(db, 'batchExpiry'),
     items,
     wording: billWording(scheme),
     ...(schemeStatement(scheme) ? { schemeStatement: schemeStatement(scheme) } : {}),

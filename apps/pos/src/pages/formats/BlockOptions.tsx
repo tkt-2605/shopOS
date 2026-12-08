@@ -1,11 +1,13 @@
 import { DocFormat as Fmt, Receipt, type Block } from '@shopos/core'
 import { Field } from '../../ui/components'
+import { useCore } from '../../core/CoreProvider'
 
 /** Only the blocks that have something to set say anything here. */
 export function BlockOptions({ block, onChange }: {
   block: Block
   onChange: (opts: Fmt.BlockOpts) => void
 }) {
+  const batchesOn = useCore().features.batchExpiry
   switch (block.kind) {
     case 'title':
       return (
@@ -66,14 +68,24 @@ export function BlockOptions({ block, onChange }: {
 
     case 'items':
       return (
-        <label className="block-check">
-          <input
-            type="checkbox"
-            checked={block.opts?.mrpSaving !== false}
-            onChange={(e) => onChange({ ...block.opts, mrpSaving: e.target.checked })}
-          />
-          Print “MRP 12.00 · Save 24.00” under an item sold below its MRP
-        </label>
+        <>
+          <label className="block-check">
+            <input
+              type="checkbox"
+              checked={block.opts?.mrpSaving !== false}
+              onChange={(e) => onChange({ ...block.opts, mrpSaving: e.target.checked })}
+            />
+            Print “MRP 12.00 · Save 24.00” under an item sold below its MRP
+          </label>
+          <label className="block-check">
+            <input
+              type="checkbox"
+              checked={Fmt.printsBatchLine(block.opts, batchesOn)}
+              onChange={(e) => onChange({ ...block.opts, batchLine: e.target.checked })}
+            />
+            Print “Batch B101 Exp 03/2027” under an item that came out of a batch
+          </label>
+        </>
       )
 
     case 'savings':

@@ -109,6 +109,12 @@ export interface ReceiptDoc {
   postedAt?: string | null
   cashier?: string | null
   customerName?: string | null
+  /**
+   * The shop's batch switch when this was printed. Off, the batch line under
+   * an item is left out unless the format asks for it (`printsBatchLine`).
+   * Absent reads as on, which is what every receipt printed before it.
+   */
+  batchesOn?: boolean
   items: ReceiptItem[]
   subtotal: Money
   discount: Money

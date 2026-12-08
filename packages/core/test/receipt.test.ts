@@ -4,6 +4,8 @@ import {
 } from '../src/domain/receipt.js'
 import { rupees, type Money } from '../src/money.js'
 import { fromUnits } from '../src/quantity.js'
+import { STANDARD_RECEIPT, STANDARD_INVOICE, type DocFormat } from '../src/domain/docFormat.js'
+import { buildInvoiceHtml } from '../src/domain/invoiceHtml.js'
 
 const doc: ReceiptDoc = {
   shop: {
@@ -211,5 +213,26 @@ describe('a line sold out of a batch', () => {
     expect(lines.filter((l) => l.includes('Batch'))).toHaveLength(1)
     expect(lines.find((l) => l.includes('B101'))).toContain('Exp 03/2027')
     expect(lines.find((l) => l.includes('B101'))!.length).toBeLessThanOrEqual(WIDTH)
+  })
+})
+
+describe('the batch line follows the shop batch switch', () => {
+  const batched: ReceiptDoc = { ...doc, items: [{ ...doc.items[0]!, batch: 'Batch B101 Exp 03/2027' }] }
+  const withItems = (base: DocFormat, batchLine: boolean): DocFormat => ({
+    ...base,
+    blocks: base.blocks.map((b) => (b.kind === 'items' ? { ...b, opts: { ...b.opts, batchLine } } : b)),
+  })
+  const rollSays = (d: ReceiptDoc, f?: DocFormat) => visibleLines(buildReceipt(d, f)).some((l) => l.includes('B101'))
+
+  it('prints it while batches are on, and leaves it off once the shop has switched them off', () => {
+    expect(rollSays({ ...batched, batchesOn: true })).toBe(true)
+    expect(rollSays({ ...batched, batchesOn: false })).toBe(false)
+    expect(buildInvoiceHtml({ ...batched, batchesOn: false }, STANDARD_INVOICE)).not.toContain('B101')
+  })
+
+  it('does what the format says when the shop has said', () => {
+    expect(rollSays({ ...batched, batchesOn: false }, withItems(STANDARD_RECEIPT, true))).toBe(true)
+    expect(rollSays({ ...batched, batchesOn: true }, withItems(STANDARD_RECEIPT, false))).toBe(false)
+    expect(buildInvoiceHtml({ ...batched, batchesOn: true }, withItems(STANDARD_INVOICE, false))).not.toContain('B101')
   })
 })
