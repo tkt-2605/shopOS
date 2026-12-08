@@ -1,5 +1,6 @@
 import { checkTemplate, type TemplateProblem } from './htmlTemplate.js'
 import { extraBlock, extraBlocks, type ExtraBlockKind } from './printBlocks.js'
+import type { Words } from './docWords.js'
 
 /**
  * What a printed document is made of.
@@ -75,6 +76,11 @@ export interface DocFormat {
    * rather than discarded, so a shop can go back.
    */
   template?: string | null
+  /**
+   * The shop's own words for the fixed labels -- "TOTAL", "Ph:", the Rule 49
+   * sentence -- by key. Absent or blank is the standard words. See `docWords.ts`.
+   */
+  words?: Words | null
 }
 
 /** Whether this format is laid out by its blocks or by the shop's own markup. */

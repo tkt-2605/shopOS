@@ -6,10 +6,11 @@ import { formatRate, savingsOf, type ReceiptDoc, type ReceiptItem } from './doc.
 import { factsFor, formatDateTime } from '../docText.js'
 import { rasterCommand } from './raster.js'
 import { extraBlock } from '../printBlocks.js'
+import { sayer, reword, methodWord, type WordKey } from '../docWords.js'
 import {
   INIT, LF, ALIGN_LEFT, ALIGN_CENTER, BOLD_ON, BOLD_OFF, MODE_NORMAL, MODE_BANNER, MODE_TALL,
   MODE_SMALL, CUT, WIDTH, feed, forThermal, rule, kv, smallColumns, cut, wrap, formatDate,
-  titleCase, signed,
+  signed,
 } from './escpos.js'
 
 const SNO = 2
@@ -40,8 +41,10 @@ export function buildReceipt(doc: ReceiptDoc, format: DocFormat = STANDARD_RECEI
   const width = rollColumns(format.paper)
   const out: string[] = [INIT]
 
+  const say = sayer(format.words, 'roll')
+  const own = format.words
   for (const block of format.blocks) {
-    if (block.on) out.push(renderBlock(block, doc, width))
+    if (block.on) out.push(renderBlock(block, doc, width, say, (text) => reword(text, own)))
   }
 
   out.push(feed(3), CUT)
@@ -58,14 +61,17 @@ function taxCharged(doc: ReceiptDoc): boolean {
   return doc.cgst > 0 || doc.sgst > 0 || doc.igst > 0 || (doc.cess ?? 0) > 0
 }
 
-function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
+function renderBlock(
+  block: Block, doc: ReceiptDoc, width: number,
+  say: (key: WordKey) => string, rewordIt: (text: string) => string,
+): string {
   switch (block.kind) {
     case 'shop': {
       const out = [ALIGN_CENTER, MODE_BANNER, cut(doc.shop.name, Math.floor(width / 2)), LF, MODE_NORMAL]
       // Double-width banner, so the name gets half the columns and no more.
       if (doc.shop.address) out.push(wrap(doc.shop.address, width))
-      if (doc.shop.phone) out.push(`Ph: ${doc.shop.phone}${LF}`)
-      if (doc.shop.gstin) out.push(`GSTIN: ${doc.shop.gstin}${LF}`)
+      if (doc.shop.phone) out.push(`${say('phone')} ${doc.shop.phone}${LF}`)
+      if (doc.shop.gstin) out.push(`${say('gstin')} ${doc.shop.gstin}${LF}`)
       return out.join('')
     }
 
@@ -74,13 +80,14 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
          which was typed for its bills — the same precedence the sheet renderer
          uses, so a credit note is not a "Tax Invoice" on one paper and a credit
          note on the other. */
-      const label = doc.wording?.title ?? block.opts?.label?.trim()
-      if (!label) return ''
+      const given = doc.wording?.title ?? block.opts?.label?.trim()
+      if (!given) return ''
+      const label = rewordIt(given)
 
       const out = [ALIGN_CENTER, MODE_TALL, cut(label, Math.floor(width / 2)), LF, MODE_NORMAL]
       // Rule 49. Small print, but print: it is the sentence that makes a Bill
       // of Supply legal rather than a tax invoice missing its tax.
-      if (doc.schemeStatement) out.push(MODE_SMALL, wrap(doc.schemeStatement, smallColumns(width)), MODE_NORMAL)
+      if (doc.schemeStatement) out.push(MODE_SMALL, wrap(rewordIt(doc.schemeStatement), smallColumns(width)), MODE_NORMAL)
       out.push(ALIGN_LEFT)
       return out.join('')
     }
@@ -104,7 +111,7 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
       if (!doc.customerName) return ''
       return [
         ALIGN_LEFT,
-        `${BOLD_ON}Customer${BOLD_OFF}${LF}`,
+        `${BOLD_ON}${say('customer')}${BOLD_OFF}${LF}`,
         wrap(doc.customerName, width),
         rule('-', width),
       ].join('')
@@ -113,35 +120,35 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
     case 'items': {
       const col = itemColumn(width)
       const out = [
-        `${' '.repeat(INDENT)}${'Qty'.padStart(col)}${'Rate'.padStart(col)}${'Amount'.padStart(col)}${LF}`,
+        `${' '.repeat(INDENT)}${cut(say('qty'), col - 1).padStart(col)}${cut(say('rate'), col - 1).padStart(col)}${cut(say('amount'), col - 1).padStart(col)}${LF}`,
         rule('-', width),
       ]
       const mrpSaving = block.opts?.mrpSaving !== false
       const batchLine = printsBatchLine(block.opts, doc.batchesOn)
-      doc.items.forEach((item, i) => out.push(itemRows(i, item, width, mrpSaving, batchLine)))
+      doc.items.forEach((item, i) => out.push(itemRows(i, item, width, mrpSaving, batchLine, say)))
       out.push(rule('-', width))
       return out.join('')
     }
 
     case 'totals': {
-      const out = [kv('Subtotal', fmtMoney(doc.subtotal), width)]
-      if (doc.discount > 0) out.push(kv('Discount', `-${fmtMoney(doc.discount)}`, width))
+      const out = [kv(say('subtotal'), fmtMoney(doc.subtotal), width)]
+      if (doc.discount > 0) out.push(kv(say('discount'), `-${fmtMoney(doc.discount)}`, width))
       /* Left off a document that charged no tax and took nothing off, where it
          would be the subtotal again under a heading that claims something the
          document is not allowed to claim -- a bill of supply has no taxable
          value, it has a value. */
       if (taxCharged(doc) || doc.taxableTotal !== doc.subtotal) {
-        out.push(kv('Taxable value', fmtMoney(doc.taxableTotal), width))
+        out.push(kv(say('taxable_value'), fmtMoney(doc.taxableTotal), width))
       }
-      if (doc.cgst > 0) out.push(kv('CGST', fmtMoney(doc.cgst), width))
-      if (doc.sgst > 0) out.push(kv('SGST', fmtMoney(doc.sgst), width))
-      if (doc.igst > 0) out.push(kv('IGST', fmtMoney(doc.igst), width))
-      if ((doc.cess ?? 0) > 0) out.push(kv('Cess', fmtMoney(doc.cess ?? (0 as Money)), width))
+      if (doc.cgst > 0) out.push(kv(say('cgst'), fmtMoney(doc.cgst), width))
+      if (doc.sgst > 0) out.push(kv(say('sgst'), fmtMoney(doc.sgst), width))
+      if (doc.igst > 0) out.push(kv(say('igst'), fmtMoney(doc.igst), width))
+      if ((doc.cess ?? 0) > 0) out.push(kv(say('cess'), fmtMoney(doc.cess ?? (0 as Money)), width))
       /* Signed, and shown with its sign: "Round off -0.40" says the shop gave
          forty paise up, which is a different sentence from "Round off 0.40". */
-      if (doc.roundOff) out.push(kv('Round off', signed(doc.roundOff), width))
+      if (doc.roundOff) out.push(kv(say('round_off'), signed(doc.roundOff), width))
       out.push(rule('=', width))
-      out.push(MODE_TALL, kv('TOTAL', fmtMoney(doc.grandTotal), Math.floor(width / 2)), MODE_NORMAL)
+      out.push(MODE_TALL, kv(cut(say('total'), Math.max(1, Math.floor(width / 2) - fmtMoney(doc.grandTotal).length - 1)), fmtMoney(doc.grandTotal), Math.floor(width / 2)), MODE_NORMAL)
       out.push(rule('=', width))
       return out.join('')
     }
@@ -150,7 +157,7 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
       // Deliberately not the same lines as `totals`: this one is the block a
       // shop turns on *instead*, having turned the tax lines off up there.
       if (doc.cgst === 0 && doc.sgst === 0 && doc.igst === 0 && (doc.cess ?? 0) === 0) return ''
-      const out = [`${BOLD_ON}Tax${BOLD_OFF}${LF}`, kv('Taxable value', fmtMoney(doc.taxableTotal), width)]
+      const out = [`${BOLD_ON}${say('tax')}${BOLD_OFF}${LF}`, kv(say('taxable_value'), fmtMoney(doc.taxableTotal), width)]
 
       /* Rate by rate when the document knows its rates, because a bill carrying
          5% and 18% goods says almost nothing with one CGST figure across both.
@@ -165,10 +172,10 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
       /* The heads stay, under the rate lines rather than instead of them. Rule
          46(m) wants the amount charged under each head named, and this roll is
          the tax invoice for a counter sale — there is no sheet behind it. */
-      if (doc.cgst > 0) out.push(kv('CGST', fmtMoney(doc.cgst), width))
-      if (doc.sgst > 0) out.push(kv('SGST', fmtMoney(doc.sgst), width))
-      if (doc.igst > 0) out.push(kv('IGST', fmtMoney(doc.igst), width))
-      if ((doc.cess ?? 0) > 0) out.push(kv('Cess', fmtMoney(doc.cess ?? (0 as Money)), width))
+      if (doc.cgst > 0) out.push(kv(say('cgst'), fmtMoney(doc.cgst), width))
+      if (doc.sgst > 0) out.push(kv(say('sgst'), fmtMoney(doc.sgst), width))
+      if (doc.igst > 0) out.push(kv(say('igst'), fmtMoney(doc.igst), width))
+      if ((doc.cess ?? 0) > 0) out.push(kv(say('cess'), fmtMoney(doc.cess ?? (0 as Money)), width))
 
       out.push(rule('-', width))
       return out.join('')
@@ -176,13 +183,13 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
 
     case 'payments':
       return doc.payments.map((p) => {
-        const line = kv(p.method === 'upi' ? 'UPI' : titleCase(p.method), fmtMoney(p.amount), width)
+        const line = kv(methodWord(p.method, say), fmtMoney(p.amount), width)
         /* What was handed over and what went back, when the counter asked:
            the customer checks their change against the paper. */
         if (p.method !== 'cash' || p.tendered == null || p.tendered <= p.amount) return line
         return line
-          + kv('  Cash received', fmtMoney(p.tendered), width)
-          + kv('  Change', fmtMoney((p.tendered - p.amount) as Money), width)
+          + kv(`  ${say('cash_received')}`, fmtMoney(p.tendered), width)
+          + kv(`  ${say('change')}`, fmtMoney((p.tendered - p.amount) as Money), width)
       }).join('')
 
     case 'savings': {
@@ -194,9 +201,9 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
 
     case 'loyalty': {
       if (!doc.pointsEarned) return ''
-      const out = [LF, kv('Points earned', String(doc.pointsEarned), width)]
+      const out = [LF, kv(say('points_earned'), String(doc.pointsEarned), width)]
       if (doc.pointsBalance !== undefined) {
-        out.push(kv('Points balance', String(doc.pointsBalance), width))
+        out.push(kv(say('points_balance'), String(doc.pointsBalance), width))
       }
       return out.join('')
     }
@@ -214,7 +221,7 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
       ].join('')
 
     case 'signature':
-      return [LF, LF, kv('', '________________', width), kv('', 'Signature', width)].join('')
+      return [LF, LF, kv('', '________________', width), kv('', say('signature'), width)].join('')
 
     case 'space':
       return LF.repeat(Math.min(Math.max(block.opts?.lines ?? 1, 1), 6))
@@ -240,7 +247,10 @@ function renderBlock(block: Block, doc: ReceiptDoc, width: number): string {
   }
 }
 
-function itemRows(index: number, item: ReceiptItem, width = WIDTH, mrpSaving = true, batchLine = true): string {
+function itemRows(
+  index: number, item: ReceiptItem, width = WIDTH, mrpSaving = true, batchLine = true,
+  say: (key: WordKey) => string = sayer(null, 'roll'),
+): string {
   const sno = String(index + 1).padStart(SNO)
   const col = itemColumn(width)
   const name = cut(item.name, width - INDENT)
@@ -264,8 +274,8 @@ function itemRows(index: number, item: ReceiptItem, width = WIDTH, mrpSaving = t
        opposite of the truth -- and is `Infinity` on a free line, printing
        `Save NaN` on the customer's receipt. Money is never divided by money. */
     const saved = Math.round(((item.mrp - item.rate) * item.qty) / QTY_SCALE)
-    const left = `MRP ${fmtMoney(item.mrp)}`
-    const right = `Save ${fmtMoney(saved as Money)}`
+    const left = `${say('mrp')} ${fmtMoney(item.mrp)}`
+    const right = `${say('save')} ${fmtMoney(saved as Money)}`
     const gap = Math.max(1, width - INDENT - left.length - right.length)
     rows += `${' '.repeat(INDENT)}${left}${' '.repeat(gap)}${right}${LF}`
   }

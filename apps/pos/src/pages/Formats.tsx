@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   DocFormat as Fmt, HtmlTemplate as Tpl, Receipt, buildInvoiceHtml, listFormats, saveFormat,
-  deleteFormat, chooseFormat, chosenFormatId, type Block, type PaperSize, type StoredFormat,
-  type FormatProblem,
+  deleteFormat, chooseFormat, chosenFormatId, loadTaxScheme, type Block, type PaperSize,
+  type StoredFormat, type FormatProblem, type TaxScheme,
 } from '@shopos/core'
+import { BlockWords } from './formats/BlockWords'
+import { PreviewCard, useLastBill } from './formats/PreviewCard'
 import { useCore, useUser } from '../core/CoreProvider'
 import { Card, Alert, Field, Empty } from '../ui/components'
 import { useShopChanged } from '../core/useShopChanged'
 import { logoRaster } from '../core/logoRaster'
-import { RasterLine } from './formats/RasterLine'
 import { BlockOptions } from './formats/BlockOptions'
 import { TemplateEditor } from './formats/TemplateEditor'
-import { type Draft, KIND_LABELS, PRINTABLE, draftOf, problemText, sampleDoc, templateProblemText } from './formats/draft'
+import { type Draft, KIND_LABELS, PRINTABLE, draftOf, problemText, sampleDoc } from './formats/draft'
 
 /**
  * Designing what gets printed.
@@ -29,8 +30,16 @@ import { type Draft, KIND_LABELS, PRINTABLE, draftOf, problemText, sampleDoc, te
  */
 
 export function Formats() {
-  const { db, shop } = useCore()
+  const { db, shop, features } = useCore()
   const user = useUser()
+
+  /* What the preview prints: a made-up bill said the way this shop's bills
+     are said, or the last bill the shop actually saved, read by the same code
+     the printer is fed from. */
+  const [previewFrom, setPreviewFrom] = useState<'sample' | 'last'>('sample')
+  const [scheme, setScheme] = useState<TaxScheme>('regular')
+  useEffect(() => { void loadTaxScheme(db).then(setScheme) }, [db])
+  const lastBill = useLastBill(db, previewFrom === 'last')
 
   const [formats, setFormats] = useState<StoredFormat[]>([])
   /* One per machine: what the till prints, and what the sheet prints. */
@@ -103,19 +112,25 @@ export function Formats() {
       kinds: draft.kinds,
       blocks: draft.blocks,
       template: draft.template,
+      words: draft.words,
     }
     /* The real logo, not a placeholder. A preview that leaves it out makes the
        logo switch look like a switch that does nothing, which is the one thing
        this screen must never do. */
+    const roll = Fmt.isRoll(draft.paper)
+    const real = previewFrom === 'last' && lastBill && lastBill !== 'none'
+      ? (roll ? lastBill.roll : lastBill.sheet)
+      : null
+    const shopFacts = { name: shop.name, address: shop.address, phone: shop.phone, gstin: shop.gstin, logo: shop.logo, signature: shop.signature }
     const doc = {
-      ...sampleDoc({ name: shop.name, address: shop.address, phone: shop.phone, gstin: shop.gstin, logo: shop.logo, signature: shop.signature }),
+      ...(real ?? sampleDoc(shopFacts, { scheme, footer: shop.receiptFooter, batchesOn: features.batchExpiry })),
       logoRaster: raster,
     }
 
     return Fmt.isRoll(draft.paper)
       ? { kind: 'roll' as const, lines: Receipt.previewLines(Receipt.buildReceipt(doc, format)) }
       : { kind: 'sheet' as const, html: buildInvoiceHtml(doc, format, { preview: true }) }
-  }, [draft, shop, raster])
+  }, [draft, shop, raster, previewFrom, lastBill, scheme, features.batchExpiry])
 
   function patch(change: Partial<Draft>) {
     setDraft((d) => (d ? { ...d, ...change } : d))
@@ -144,6 +159,7 @@ export function Formats() {
       kinds: draft.kinds,
       blocks: draft.blocks,
       template: draft.template,
+      words: draft.words,
     })
 
     if (!result.ok) {
@@ -409,6 +425,14 @@ export function Formats() {
                   )}
 
                   {block.on && <BlockOptions block={block} onChange={(opts) => setBlock(i, { opts })} />}
+                  {block.on && (
+                    <BlockWords
+                      block={block.kind}
+                      roll={Fmt.isRoll(draft.paper)}
+                      words={draft.words}
+                      onChange={(words) => patch({ words })}
+                    />
+                  )}
                 </div>
               )
             })}
@@ -427,63 +451,14 @@ export function Formats() {
         </Card>
       </div>
 
-      <Card title={`Preview — ${Fmt.paperLabel(draft.paper)}`}>
-        {preview?.kind === 'roll' && (
-          <>
-            <p className="format-note">
-              The characters and the columns are exactly what the printer will
-              produce. Type size is shown close to it rather than to the
-              millimetre. Tamil and the ₹ sign are not available on a thermal
-              receipt — the printer carries neither.
-            </p>
-            <div className={`receipt-preview paper-${draft.paper}`}>
-              {preview.lines.map((line, i) => (
-                <div
-                  key={i}
-                  className={[
-                    'receipt-line',
-                    `align-${line.align}`,
-                    line.banner ? 'banner' : '',
-                    line.tall ? 'tall' : '',
-                    line.small ? 'small' : '',
-                    line.bold ? 'bold' : '',
-                  ].filter(Boolean).join(' ')}
-                >
-                  {line.raster ? <RasterLine raster={line.raster} paper={draft.paper} /> : (line.text || ' ')}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {preview?.kind === 'sheet' && templateFaults.length > 0 && (
-          <>
-            {templateFaults.map((fault, i) => <Alert key={i}>{templateProblemText(fault)}</Alert>)}
-            <p className="format-note">
-              Until that is fixed the preview below shows the built-in design —
-              which is also what would print, rather than a broken page.
-            </p>
-          </>
-        )}
-
-        {preview?.kind === 'sheet' && (
-          <>
-            <p className="format-note">
-              This is the page itself, not a drawing of it — the same HTML the
-              printer is handed. A sheet goes through the print dialog, where it
-              can be sent to a printer or saved as a PDF. Tamil and the ₹ sign
-              work here, unlike on the thermal roll.
-            </p>
-            {/* srcdoc, so the page is its own document and the app's own
-                styling cannot leak into what is meant to be the printed sheet. */}
-            <iframe
-              className={`sheet-preview paper-${draft.paper}`}
-              title="Invoice preview"
-              srcDoc={preview.html}
-            />
-          </>
-        )}
-      </Card>
+      <PreviewCard
+        paper={draft.paper}
+        preview={preview}
+        templateFaults={templateFaults}
+        from={previewFrom}
+        onFrom={setPreviewFrom}
+        noBillYet={previewFrom === 'last' && lastBill === 'none'}
+      />
     </div>
   )
 }

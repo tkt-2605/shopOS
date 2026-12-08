@@ -8,6 +8,7 @@ import {
   STANDARD_FOR, channelOf, checkFormat, withEveryBlock,
   type Block, type Channel, type DocFormat, type FormatProblem, type PaperSize,
 } from '../domain/docFormat.js'
+import { cleanWords, type Words } from '../domain/docWords.js'
 
 /**
  * Where a shop's own bill layouts live.
@@ -33,10 +34,11 @@ const formatShape = {
   kinds: schema.docFormats.kinds,
   blocks: schema.docFormats.blocks,
   template: schema.docFormats.template,
+  words: schema.docFormats.words,
   updatedAt: schema.docFormats.updatedAt,
 }
 
-type Row = { [K in keyof typeof formatShape]: K extends 'template' ? string | null : string }
+type Row = { [K in keyof typeof formatShape]: K extends 'template' | 'words' ? string | null : string }
 
 /* Both shipped formats. Each is the floor its own print path lands on when
    anything else is missing, so neither can be deleted. */
@@ -150,6 +152,8 @@ export interface FormatInput {
   blocks: Block[]
   /** The shop's own HTML for a sheet. Blank or absent means the blocks lay it out. */
   template?: string | null
+  /** The shop's own words for the fixed labels. Blank or absent is the standard. */
+  words?: Words | null
 }
 
 export async function saveFormat(
@@ -166,6 +170,7 @@ export async function saveFormat(
     ...input,
     name: input.name.trim(),
     template: template === '' ? null : template,
+    words: cleanWords(input.words),
   }
 
   const problems = checkFormat(clean)
@@ -182,6 +187,7 @@ export async function saveFormat(
       kinds: json(clean.kinds),
       blocks: json(clean.blocks),
       template: clean.template ?? null,
+      words: Object.keys(clean.words ?? {}).length > 0 ? json(clean.words) : null,
       updatedAt: now,
     }
     if (before) {
@@ -201,11 +207,11 @@ export async function saveFormat(
          A history page is for "Ravi changed the A4 sheet on Tuesday"; four
          kilobytes of HTML in an audit row is four kilobytes nobody reads. */
       before: before
-        ? { name: before.name, paper: before.paper, blocks: json(before.blocks), template: had(before.template) }
+        ? { name: before.name, paper: before.paper, blocks: json(before.blocks), template: had(before.template), words: json(before.words ?? {}) }
         : null,
       after: {
         name: clean.name, paper: clean.paper, blocks: json(clean.blocks),
-        template: had(clean.template),
+        template: had(clean.template), words: json(clean.words ?? {}),
       },
     })
   })
@@ -293,10 +299,22 @@ function readRow(row: Row): StoredFormat | null {
       kinds: kinds as string[],
       blocks: blocks as Block[],
       template: row.template,
+      words: readWords(row.words),
     }
 
     // A format saved before a block existed must not silently lose it.
     return { ...withEveryBlock(format), updatedAt: row.updatedAt, builtIn: BUILT_IN.has(row.id) }
+  } catch {
+    return null
+  }
+}
+
+/* Unreadable words are no words: the bill prints the standard ones rather than not at all. */
+function readWords(text: string | null): Words | null {
+  if (!text) return null
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? cleanWords(parsed as Record<string, unknown>) : null
   } catch {
     return null
   }

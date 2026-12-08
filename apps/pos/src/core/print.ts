@@ -88,8 +88,29 @@ export function setPrintsOnSave(on: boolean): Promise<boolean> {
  * so the paper matches the record even if the two ever disagree.
  */
 export async function printBill(db: SqlDriver, billId: string): Promise<PrintResult> {
+  const doc = await rollDocFor(db, billId)
+  if (!doc) return { ok: false, message: 'That bill could not be found.' }
+
+  /* Which layout, rather than the one layout. A shop that has designed its own
+     receipt gets it here; one that never opened the designer gets the format the
+     product has always printed, which is what `formatFor` falls back to. */
+  const format = await formatFor(db, { kind: 'bill', channel: 'roll' })
+
+  // Reduced to dots only when the format prints it: most bills never pay for the decode.
+  const logo = logoBlockOf(format)
+  const shop = await loadShopProfile(db)
+  if (logo && shop.logo) doc.logoRaster = await logoRaster(shop.logo, format.paper, logo.opts?.height)
+
+  return send(Receipt.buildReceipt(doc, format), printerName())
+}
+
+/**
+ * A saved bill as the roll prints it, before any format lays it out. What
+ * `printBill` sends, and what the designer previews when asked for a real bill.
+ */
+export async function rollDocFor(db: SqlDriver, billId: string): Promise<ReceiptDoc | null> {
   const bill = await loadBillDetail(db, billId)
-  if (!bill) return { ok: false, message: 'That bill could not be found.' }
+  if (!bill) return null
 
   /* One read of the shop's own details rather than four, and from the service
      that owns those keys — so a field added there reaches the paper without
@@ -148,17 +169,7 @@ export async function printBill(db: SqlDriver, billId: string): Promise<PrintRes
     payments: bill.payments.map((p) => ({ method: p.method, amount: p.amount, tendered: p.tendered })),
     footer: shop.receiptFooter,
   }
-
-  /* Which layout, rather than the one layout. A shop that has designed its own
-     receipt gets it here; one that never opened the designer gets the format the
-     product has always printed, which is what `formatFor` falls back to. */
-  const format = await formatFor(db, { kind: 'bill', channel: 'roll' })
-
-  // Reduced to dots only when the format prints it: most bills never pay for the decode.
-  const logo = logoBlockOf(format)
-  if (logo && shop.logo) doc.logoRaster = await logoRaster(shop.logo, format.paper, logo.opts?.height)
-
-  return send(Receipt.buildReceipt(doc, format), printerName())
+  return doc
 }
 
 /**

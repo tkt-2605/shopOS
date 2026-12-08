@@ -8,7 +8,8 @@ import { fillTokens, printsBatchLine, PAPER, usesTemplate, type Block, type DocF
 import { renderTemplate, templateData } from './htmlTemplate.js'
 import { savingsOf } from './receipt/doc.js'
 import { extraBlock } from './printBlocks.js'
-import { factsFor, escapeHtml as esc, titleCase, formatDate, formatDateTime } from './docText.js'
+import { sayer, reword, methodWord, type WordKey, type Words } from './docWords.js'
+import { factsFor, escapeHtml as esc, formatDate, formatDateTime } from './docText.js'
 
 /**
  * The same document, on a sheet.
@@ -53,7 +54,7 @@ export function buildInvoiceHtml(
 
   const body = own ?? format.blocks
     .filter((b) => b.on)
-    .map((b) => renderBlock(b, doc))
+    .map((b) => renderBlock(b, doc, sayer(format.words, 'sheet'), format.words))
     .filter((html) => html !== '')
     .join('\n')
 
@@ -92,51 +93,54 @@ export function buildInvoiceHtml(
   ].join('')
 }
 
-function renderBlock(block: Block, doc: ReceiptDoc): string {
+function renderBlock(block: Block, doc: ReceiptDoc, say: (key: WordKey) => string, own?: Words | null): string {
+  const re = (text: string) => reword(text, own)
+  const wording = wordsFor(doc)
   switch (block.kind) {
     case 'shop':
       return `<header class="shop">
         <div class="shop-name">${esc(doc.shop.name)}</div>
         ${line(doc.shop.address)}
-        ${doc.shop.phone ? line(`Phone ${doc.shop.phone}`) : ''}
-        ${doc.shop.gstin ? line(`GSTIN ${doc.shop.gstin}`) : ''}
+        ${doc.shop.phone ? line(`${say('phone')} ${doc.shop.phone}`) : ''}
+        ${doc.shop.gstin ? line(`${say('gstin')} ${doc.shop.gstin}`) : ''}
       </header>`
 
     case 'title': {
       /* A document that knows what it is outranks the wording the shop chose,
          which was chosen for its bills. A bill carries no wording and keeps it. */
-      const label = doc.wording?.title ?? block.opts?.label?.trim()
-      if (!label) return ''
+      const given = doc.wording?.title ?? block.opts?.label?.trim()
+      if (!given) return ''
+      const label = re(given)
       // Rule 49's statement belongs with the title it qualifies, not in the
       // footer where a reader has stopped looking.
       return `<h1 class="title">${esc(label)}</h1>${
-        doc.schemeStatement ? `<p class="scheme">${esc(doc.schemeStatement)}</p>` : ''}`
+        doc.schemeStatement ? `<p class="scheme">${esc(re(doc.schemeStatement))}</p>` : ''}`
     }
 
     case 'meta':
       return `<table class="meta"><tbody>
-        <tr><th>${esc(wordsFor(doc).docNo)}</th><td>${esc(doc.docNo)}</td></tr>
-        <tr><th>Date</th><td>${esc(formatDateTime(doc.postingDate, doc.postedAt))}</td></tr>
+        <tr><th>${esc(re(wording.docNo))}</th><td>${esc(doc.docNo)}</td></tr>
+        <tr><th>${esc(say('date'))}</th><td>${esc(formatDateTime(doc.postingDate, doc.postedAt))}</td></tr>
         ${doc.againstDocNo ? `<tr><th>Against invoice</th><td>${esc(doc.againstDocNo)}${
           doc.againstDate ? esc(` dated ${formatDate(doc.againstDate)}`) : ''}</td></tr>` : ''}
         ${doc.validUntil ? `<tr><th>Valid until</th><td>${esc(formatDate(doc.validUntil))}</td></tr>` : ''}
         ${doc.placeOfSupply
-          ? `<tr><th>Place of supply</th><td>${esc(placeLabel(doc.placeOfSupply))}</td></tr>` : ''}
+          ? `<tr><th>${esc(say('place_of_supply'))}</th><td>${esc(placeLabel(doc.placeOfSupply))}</td></tr>` : ''}
         ${/* Rule 46(p). Always "No" in this product, and said rather than left
               for the reader to assume. */ ''}
         ${doc.reverseCharge === undefined
-          ? '' : `<tr><th>Reverse charge</th><td>${doc.reverseCharge ? 'Yes' : 'No'}</td></tr>`}
-        ${doc.cashier ? `<tr><th>${esc(wordsFor(doc).by)}</th><td>${esc(doc.cashier)}</td></tr>` : ''}
+          ? '' : `<tr><th>${esc(say('reverse_charge'))}</th><td>${doc.reverseCharge ? 'Yes' : 'No'}</td></tr>`}
+        ${doc.cashier ? `<tr><th>${esc(re(wording.by))}</th><td>${esc(doc.cashier)}</td></tr>` : ''}
       </tbody></table>`
 
     case 'party': {
       if (!doc.customerName) return ''
       return `<section class="party">
-        <div class="party-label">${esc(wordsFor(doc).party)}</div>
+        <div class="party-label">${esc(re(wording.party))}</div>
         <div class="party-name">${esc(doc.customerName)}</div>
         ${line(doc.customerAddress)}
         ${doc.customerState ? line(placeLabel(doc.customerState)) : ''}
-        ${doc.customerGstin ? line(`GSTIN ${doc.customerGstin}`) : ''}
+        ${doc.customerGstin ? line(`${say('gstin')} ${doc.customerGstin}`) : ''}
       </section>`
     }
 
@@ -146,40 +150,40 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
 
       return `<table class="items"><thead><tr>
         <th class="c-no">#</th>
-        <th class="c-name">Item</th>
-        ${has.hsn ? '<th class="c-hsn">HSN</th>' : ''}
-        <th class="c-num">Qty</th>
-        <th class="c-num">${has.allBeforeTax ? 'Rate before tax' : 'Rate'}</th>
-        ${has.taxed ? '<th class="c-num">Taxable</th>' : ''}
-        ${has.rate ? '<th class="c-num">GST</th>' : ''}
-        ${has.halves ? '<th class="c-num">CGST</th><th class="c-num">SGST</th>' : ''}
-        ${has.igst ? '<th class="c-num">IGST</th>' : ''}
-        ${has.cess ? '<th class="c-num">Cess</th>' : ''}
-        <th class="c-num">Amount</th>
+        <th class="c-name">${esc(say('item'))}</th>
+        ${has.hsn ? `<th class="c-hsn">${esc(say('hsn'))}</th>` : ''}
+        <th class="c-num">${esc(say('qty'))}</th>
+        <th class="c-num">${esc(say(has.allBeforeTax ? 'rate_before_tax' : 'rate'))}</th>
+        ${has.taxed ? `<th class="c-num">${esc(say('taxable'))}</th>` : ''}
+        ${has.rate ? `<th class="c-num">${esc(say('gst'))}</th>` : ''}
+        ${has.halves ? `<th class="c-num">${esc(say('cgst'))}</th><th class="c-num">${esc(say('sgst'))}</th>` : ''}
+        ${has.igst ? `<th class="c-num">${esc(say('igst'))}</th>` : ''}
+        ${has.cess ? `<th class="c-num">${esc(say('cess'))}</th>` : ''}
+        <th class="c-num">${esc(say('amount'))}</th>
       </tr></thead><tbody>
         ${doc.items.map((item, i) => itemRow(item, i, has, batchLine)).join('')}
       </tbody></table>`
     }
 
     case 'totals': {
-      const rows = [row('Subtotal', doc.subtotal)]
-      if (doc.discount > 0) rows.push(row('Discount', doc.discount, '-'))
+      const rows = [row(say('subtotal'), doc.subtotal)]
+      if (doc.discount > 0) rows.push(row(say('discount'), doc.discount, '-'))
       // Same reasoning as the roll: not on a document that charged no tax and
       // took nothing off, where it is the subtotal again under a wrong heading.
       if (columnsFor(doc).taxed || doc.taxableTotal !== doc.subtotal) {
-        rows.push(row('Taxable value', doc.taxableTotal))
+        rows.push(row(say('taxable_value'), doc.taxableTotal))
       }
-      if (doc.cgst > 0) rows.push(row('CGST', doc.cgst))
-      if (doc.sgst > 0) rows.push(row('SGST', doc.sgst))
-      if (doc.igst > 0) rows.push(row('IGST', doc.igst))
-      if ((doc.cess ?? 0) > 0) rows.push(row('Cess', doc.cess ?? 0))
+      if (doc.cgst > 0) rows.push(row(say('cgst'), doc.cgst))
+      if (doc.sgst > 0) rows.push(row(say('sgst'), doc.sgst))
+      if (doc.igst > 0) rows.push(row(say('igst'), doc.igst))
+      if ((doc.cess ?? 0) > 0) rows.push(row(say('cess'), doc.cess ?? 0))
       /* Only when there is one. A "Round off 0.00" line on an invoice that was
          never rounded is a line that raises a question and answers nothing. */
-      if (doc.roundOff) rows.push(row('Round off', Math.abs(doc.roundOff), doc.roundOff < 0 ? '-' : '+'))
+      if (doc.roundOff) rows.push(row(say('round_off'), Math.abs(doc.roundOff), doc.roundOff < 0 ? '-' : '+'))
 
       return `<table class="totals"><tbody>
         ${rows.join('')}
-        <tr class="grand"><th>Total</th><td>${esc(fmtMoney(doc.grandTotal))}</td></tr>
+        <tr class="grand"><th>${esc(say('total'))}</th><td>${esc(fmtMoney(doc.grandTotal))}</td></tr>
       </tbody></table>`
     }
 
@@ -206,19 +210,19 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
         </tr>`).join('')
 
       return `<table class="tax"><thead><tr>
-          <th>GST</th>
-          <th class="c-num">Taxable value</th>
-          ${has.halves ? '<th class="c-num">CGST</th><th class="c-num">SGST</th>' : ''}
-          ${has.igst ? '<th class="c-num">IGST</th>' : ''}
-          ${has.cess ? '<th class="c-num">Cess</th>' : ''}
-          <th class="c-num">Total tax</th>
+          <th>${esc(say('gst'))}</th>
+          <th class="c-num">${esc(say('taxable_value'))}</th>
+          ${has.halves ? `<th class="c-num">${esc(say('cgst'))}</th><th class="c-num">${esc(say('sgst'))}</th>` : ''}
+          ${has.igst ? `<th class="c-num">${esc(say('igst'))}</th>` : ''}
+          ${has.cess ? `<th class="c-num">${esc(say('cess'))}</th>` : ''}
+          <th class="c-num">${esc(say('total_tax'))}</th>
         </tr></thead><tbody>${body}</tbody></table>`
     }
 
     case 'payments': {
       if (doc.payments.length === 0) return ''
       return `<table class="payments"><tbody>
-        ${doc.payments.map((p) => row(methodLabel(p.method), p.amount)).join('')}
+        ${doc.payments.map((p) => row(methodWord(p.method, say), p.amount)).join('')}
       </tbody></table>`
     }
 
@@ -226,8 +230,8 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
       if (!doc.pointsEarned) return ''
       const balance = doc.pointsBalance === undefined
         ? ''
-        : `, balance ${doc.pointsBalance}`
-      return `<p class="note">Points earned ${doc.pointsEarned}${esc(balance)}</p>`
+        : `, ${say('points_balance')} ${doc.pointsBalance}`
+      return `<p class="note">${esc(say('points_earned'))} ${doc.pointsEarned}${esc(balance)}</p>`
     }
 
     case 'terms': {
@@ -240,10 +244,10 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
          the line is left blank to be signed, as it always was. */
       const sign = doc.shop.signature && SAFE_DATA_URI.test(doc.shop.signature) ? doc.shop.signature : null
       return `<section class="signature">
-        <div class="sign-for">For ${esc(doc.shop.name)}</div>
+        <div class="sign-for">${esc(say('sign_for'))} ${esc(doc.shop.name)}</div>
         ${sign ? `<img class="sign-img" src="${sign}" alt="">` : ''}
         <div class="sign-rule${sign ? ' signed' : ''}"></div>
-        <div class="sign-label">Authorised signatory</div>
+        <div class="sign-label">${esc(say('signatory'))}</div>
       </section>`
     }
 
@@ -262,7 +266,7 @@ function renderBlock(block: Block, doc: ReceiptDoc): string {
     }
 
     case 'amount_in_words':
-      return `<p class="words"><span class="k">Amount in words</span>${esc(inWords(doc.grandTotal))}</p>`
+      return `<p class="words"><span class="k">${esc(say('amount_in_words'))}</span>${esc(inWords(doc.grandTotal))}</p>`
 
     case 'logo': {
       const logo = doc.shop.logo
@@ -373,10 +377,6 @@ function line(text: string | null | undefined): string {
   return text ? `<div>${esc(text)}</div>` : ''
 }
 
-/** A tender as it is written: UPI is an acronym, not a word to capitalise. */
-function methodLabel(method: string): string {
-  return method === 'upi' ? 'UPI' : titleCase(method)
-}
 
 /**
  * Printed styling, inline because the page is handed whole to a print window or

@@ -215,6 +215,7 @@ export const MIGRATION_FILES: ReadonlyArray<readonly [number, string, MigrationK
   [92, '092_an_items_official_unit.sql', 'additive'],
   /* A nullable date and a quantity defaulted to none: see REVIEWED_DEFAULTS. */
   [93, '093_due_dates_and_free_goods.sql', 'additive'],
+  [94, '094_a_formats_own_words.sql', 'additive'],
 ]
 
 /**

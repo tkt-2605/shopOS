@@ -1,6 +1,6 @@
 import {
-  DocFormat as Fmt, type Block, type PaperSize, type StoredFormat, type FormatProblem,
-  type ReceiptDoc, type TemplateProblem, businessDate,
+  DocFormat as Fmt, DocWords, type Block, type PaperSize, type StoredFormat, type FormatProblem,
+  type ReceiptDoc, type TemplateProblem, type TaxScheme, businessDate, billWording, schemeStatement,
 } from '@shopos/core'
 
 /*
@@ -8,8 +8,17 @@ import {
  * previews print, and the words for what is wrong with a format.
  */
 
-/** A believable bill, so the preview shows the shape rather than empty columns. */
-export function sampleDoc(shop: ReceiptDoc['shop']): ReceiptDoc {
+/**
+ * A believable bill, so the preview shows the shape rather than empty columns --
+ * said the way this shop's bills are: the title and Rule 49 sentence its tax
+ * scheme gives, its footer, and its batch switch.
+ */
+export function sampleDoc(
+  shop: ReceiptDoc['shop'],
+  as: { scheme: TaxScheme; footer?: string | null; batchesOn: boolean } = { scheme: 'regular', batchesOn: false },
+): ReceiptDoc {
+  const statement = schemeStatement(as.scheme)
+  const taxed = as.scheme === 'regular'
   const money = (rupees: number) => Math.round(rupees * 100) as ReceiptDoc['subtotal']
   const qty = (units: number) => Math.round(units * 10_000) as ReceiptDoc['items'][number]['qty']
 
@@ -20,15 +29,22 @@ export function sampleDoc(shop: ReceiptDoc['shop']): ReceiptDoc {
     postedAt: new Date().toISOString(),
     cashier: 'admin',
     customerName: 'Sri Vidya School',
+    wording: billWording(as.scheme),
+    ...(statement ? { schemeStatement: statement } : {}),
+    ...(as.footer ? { footer: as.footer } : {}),
+    batchesOn: as.batchesOn,
     items: [
-      { name: 'A4 Copier Paper 500 sheets', qty: qty(2), saleUnit: 'ream', rate: money(340), lineTotal: money(680) },
+      {
+        name: 'A4 Copier Paper 500 sheets', qty: qty(2), saleUnit: 'ream', rate: money(340), lineTotal: money(680),
+        ...(as.batchesOn ? { batch: 'Batch B101 Exp 03/2027' } : {}),
+      },
       { name: 'Ball Pen Blue', qty: qty(12), saleUnit: 'piece', rate: money(10), lineTotal: money(120), mrp: money(12) },
     ],
     subtotal: money(800),
     discount: money(0),
-    taxableTotal: money(677.97),
-    cgst: money(61.01),
-    sgst: money(61.01),
+    taxableTotal: taxed ? money(677.97) : money(800),
+    cgst: taxed ? money(61.01) : money(0),
+    sgst: taxed ? money(61.01) : money(0),
     igst: money(0),
     grandTotal: money(800),
     payments: [{ method: 'cash', amount: money(800), tendered: money(1000) }],
@@ -114,6 +130,8 @@ export interface Draft {
   blocks: Block[]
   /** The shop's own HTML for a sheet; null means the blocks lay it out. */
   template: string | null
+  /** The shop's own words for the fixed labels, by key. */
+  words: DocWords.Words
 }
 
 export function draftOf(format: StoredFormat): Draft {
@@ -124,5 +142,6 @@ export function draftOf(format: StoredFormat): Draft {
     kinds: format.kinds,
     blocks: format.blocks,
     template: format.template ?? null,
+    words: format.words ?? {},
   }
 }

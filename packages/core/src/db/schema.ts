@@ -929,6 +929,7 @@ export const docFormats = sqliteTable('doc_formats', {
   rev: integer().default(1).notNull(),
   originId: text('origin_id'),
   deletedAt: text('deleted_at'),
+  words: text(),
 })
 
 export const documents = sqliteTable('documents', {
