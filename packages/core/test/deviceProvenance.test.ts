@@ -130,7 +130,7 @@ describe('rev, on every replicated table', () => {
     // without anything to settle a tie with; 049 added `user_sessions`; 062
     // added `batches`; 076 `bill_emails`; 080 `web_accounts`, `web_orders`
     // and `product_photos`; 089 `accounts`; 090 `locations`; 091 `custom_fields`.
-    expect(tables.length).toBe(32)
+    expect(tables.length).toBe(35)
 
     const triggers = new Set(
       (await fx.db.query<{ name: string }>(

@@ -101,6 +101,10 @@ export const REPLICATED: readonly RecordShape[] = [
   { table: 'accounts', key: 'id', lines: [] },
   /* The ways to pay (095), ahead of the bills, payments and refunds that link to them. */
   { table: 'payment_methods', key: 'id', lines: [] },
+  /* What a document, a stock entry and a bill can be (096), ahead of the records of each kind. */
+  { table: 'document_kinds', key: 'id', lines: [] },
+  { table: 'stock_entry_types', key: 'id', lines: [] },
+  { table: 'bill_kinds', key: 'id', lines: [] },
   { table: 'price_lists', key: 'id', lines: [] },
   { table: 'suppliers', key: 'id', lines: [] },
   { table: 'doc_formats', key: 'id', lines: [] },

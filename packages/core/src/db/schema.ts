@@ -413,7 +413,7 @@ export const bills = sqliteTable('bills', {
   originId: text('origin_id'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
-  kind: text().default('sale').notNull(),
+  kind: text().default('sale').notNull().references(() => billKinds.id),
   convertedFrom: text('converted_from').references(() => documents.id),
   supplyType: text('supply_type'),
   customerGstin: text('customer_gstin'),
@@ -614,7 +614,7 @@ export const stockEntries = sqliteTable('stock_entries', {
   docNo: text('doc_no').notNull(),
   docstatus: integer().default(0).notNull(),
   amendedFrom: text('amended_from'),
-  entryType: text('entry_type').notNull(),
+  entryType: text('entry_type').notNull().references(() => stockEntryTypes.id),
   postingDate: text('posting_date').notNull(),
   supplierId: text('supplier_id').references(() => suppliers.id),
   supplierName: text('supplier_name'),
@@ -643,6 +643,7 @@ export const stockEntries = sqliteTable('stock_entries', {
   index('idx_stock_entries_supplier').on(table.supplierId, table.docstatus, table.postingDate),
   index('idx_stock_entries_created_by').on(table.createdBy),
   index('idx_stock_entries_amended_from').on(table.amendedFrom),
+  index('idx_stock_entries_entry_type').on(table.entryType),
 ])
 
 export const stockEntryItems = sqliteTable('stock_entry_items', {
@@ -759,11 +760,12 @@ export const glEntries = sqliteTable('gl_entries', {
 export const stockEntryBatches = sqliteTable('stock_entry_batches', {
   id: text().primaryKey().notNull(),
   entryId: text('entry_id').notNull().references(() => stockEntries.id, { onDelete: 'cascade' }),
-  itemId: text('item_id').notNull(),
+  itemId: text('item_id').notNull().references(() => stockEntryItems.id, { onDelete: 'cascade' }),
   batchId: text('batch_id').notNull().references(() => batches.id),
 }, (table) => [
   index('idx_stock_entry_batches_entry').on(table.entryId),
   index('idx_stock_entry_batches_batch').on(table.batchId),
+  index('idx_stock_entry_batches_item').on(table.itemId),
 ])
 
 export const productStock = sqliteTable('product_stock', {
@@ -938,7 +940,7 @@ export const docFormats = sqliteTable('doc_formats', {
 export const documents = sqliteTable('documents', {
   id: text().primaryKey().notNull(),
   docNo: text('doc_no').notNull(),
-  kind: text().notNull(),
+  kind: text().notNull().references(() => documentKinds.id),
   docstatus: integer().default(0).notNull(),
   registerId: text('register_id').notNull().references(() => registers.id),
   customerId: text('customer_id').references(() => customers.id),
@@ -1268,6 +1270,20 @@ export const paymentMethods = sqliteTable('payment_methods', {
 }, (table) => [
   index('idx_payment_methods_account').on(table.account),
 ])
+
+/* What a document, a stock entry and a bill can be (096): rows, so a new kind is not a rebuild. */
+const kindColumns = () => ({
+  id: text().primaryKey(),
+  name: text().notNull(),
+  builtIn: integer('built_in').default(0).notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  rev: integer().default(1).notNull(),
+  originId: text('origin_id'),
+})
+export const documentKinds = sqliteTable('document_kinds', kindColumns())
+export const stockEntryTypes = sqliteTable('stock_entry_types', kindColumns())
+export const billKinds = sqliteTable('bill_kinds', kindColumns())
 
 /** Where stock is kept (090): Shop alone, until godowns. */
 export const locations = sqliteTable('locations', {
