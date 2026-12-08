@@ -4,6 +4,7 @@ import {
   setBarcodes, setFamilyPrice, splitIntoVersions, type ProductListItem,
 } from '@shopos/core'
 import { useDb, useUser } from '../../core/CoreProvider'
+import { useShopChanged } from '../../core/useShopChanged'
 import { Alert } from '../../ui/components'
 import type { Draft } from './draft'
 
@@ -58,6 +59,7 @@ export function VariantsTab({ draft, setDraft, highlightId, onHistory, onChanged
     void load(() => live).catch(() => undefined)
     return () => { live = false }
   }, [load])
+  useShopChanged(() => load().catch(() => undefined))
 
   if (!familyId) {
     return <div className="tab-hint">Save the item first, then make its variants here.</div>

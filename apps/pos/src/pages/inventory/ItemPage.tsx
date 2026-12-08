@@ -6,6 +6,7 @@ import {
 import { useCore, useUser } from '../../core/CoreProvider'
 import { Alert, Rupees } from '../../ui/components'
 import { ProductHistory } from '../../ui/ProductHistory'
+import { useShopChanged } from '../../core/useShopChanged'
 import { useConfirm } from '../../ui/useConfirm'
 import { ProductBatches } from './Batches'
 import { ItemJump } from './ItemJump'
@@ -88,6 +89,9 @@ export function ItemPage({ item, tab: startTab, highlightId, categories, ladders
     })().catch(() => undefined)
     return () => { live = false }
   }, [db, item, ladders, refreshHead])
+
+  /* Stock and figures move when another counter sells; the draft being typed does not. */
+  useShopChanged(refreshHead)
 
   const dirty = draft !== null && JSON.stringify(draft) !== loaded.current
   const leave = async (go: () => void) => {

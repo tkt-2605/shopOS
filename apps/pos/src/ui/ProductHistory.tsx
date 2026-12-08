@@ -5,6 +5,7 @@ import {
   type StockMovement, type ProductProfit,
 } from '@shopos/core'
 import { useCore } from '../core/CoreProvider'
+import { useShopChanged } from '../core/useShopChanged'
 import { Modal, Empty, Rupees } from './components'
 import { Completeness } from './Completeness'
 
@@ -62,6 +63,8 @@ export function ProductHistory({
   }, [db, productId])
 
   useEffect(() => { void load() }, [load])
+  /* A sale at another counter moves this item while the window is open. */
+  useShopChanged(load)
 
   return (
     <Modal
