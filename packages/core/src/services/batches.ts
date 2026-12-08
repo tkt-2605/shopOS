@@ -458,10 +458,17 @@ export async function batchesOnVoucher(
  * Printed whenever the bill recorded batches, whatever the switch says now:
  * the paper describes what happened.
  */
+const PRICE_BATCH = /^(MRP|RATE) \d+\.\d{2}$/
+
 export async function batchTextFor(db: SqlDriver, billId: string): Promise<Map<string, string>> {
   const byLine = await batchesOnVoucher(db, 'bill', billId)
   const out = new Map<string, string>()
-  for (const [lineId, list] of byLine) {
+  for (const [lineId, all] of byLine) {
+    /* A batch named after its price ("RATE 230.00", `priceBatchNo`) is how the
+       till keeps stock at two prices apart, not a number on any pack. Printed,
+       it says the rate a second time and calls it a batch. */
+    const list = all.filter((b) => b.expiryDate || !PRICE_BATCH.test(b.batchNo))
+    if (list.length === 0) continue
     const parts = list.map((b) => {
       const count = list.length > 1 ? ` x${formatQty(b.qty)}` : ''
       return `${b.batchNo}${count}${b.expiryDate ? ` Exp ${formatExpiry(b.expiryDate)}` : ''}`

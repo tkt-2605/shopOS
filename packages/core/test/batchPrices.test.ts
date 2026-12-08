@@ -3,7 +3,7 @@ import { rupees, type Money } from '../src/money.js'
 import { fromUnits, toUnits, QTY_ZERO } from '../src/quantity.js'
 import { createStockEntry, submitStockEntry, type StockEntryLineInput } from '../src/services/stockEntry.js'
 import { createBill, submitBill } from '../src/services/billing.js'
-import { batchesOf, priceChoicesFor } from '../src/services/batches.js'
+import { batchesOf, batchTextFor, priceChoicesFor } from '../src/services/batches.js'
 import { allocate, batchIdFor, priceChoices, UNBATCHED_PICK, type PricedBatch } from '../src/domain/batches.js'
 import { loadDraft } from '../src/services/drafts.js'
 import { freshDb, makeProduct, type Fixture } from './helpers.js'
@@ -123,6 +123,12 @@ describe('selling a batch with its own price', () => {
     expect(sale.line).toEqual({ rate: rupees(13), mrp: rupees(14), batch_id: newBatch })
     expect(sale.total).toBe(rupees(26))
     expect(await balances()).toEqual({ 'MRP 14.00': 3 })
+  })
+
+  it('prints no batch line for a batch named only by its price', async () => {
+    // "Batch MRP 14.00" under a line whose MRP is already on it says nothing a customer can use.
+    const sale = await sell(2, batchIdFor(product, 'MRP 14.00'))
+    expect((await batchTextFor(fx.db, sale.billId)).size).toBe(0)
   })
 
   it('sells the old packs at the old price, out of the old stock', async () => {

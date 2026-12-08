@@ -159,7 +159,7 @@ export function VariantsTab({ draft, setDraft, highlightId, onHistory, onChanged
               <thead>
                 <tr>
                   <th style={{ width: 30 }} /><th>Variant</th><th>Barcode</th>
-                  <th className="r">In stock</th><th className="r">Price</th><th style={{ width: 70 }}>In use</th><th />
+                  <th className="r">In stock{rows[0] ? ` (${rows[0].baseUnit})` : ''}</th><th className="r">Price</th><th style={{ width: 70 }}>In use</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -176,7 +176,7 @@ export function VariantsTab({ draft, setDraft, highlightId, onHistory, onChanged
                         style={{ maxWidth: 170 }} onBlur={(e) => void recode(v, e.target.value)} />
                     </td>
                     <td className="r num" style={{ color: v.qtyOnHand <= 0 ? 'var(--danger)' : undefined }}>
-                      {Quantity.formatQty(v.qtyOnHand)} {v.baseUnit}
+                      {Quantity.formatQty(v.qtyOnHand)}
                     </td>
                     <td className="r">
                       {shared ? (

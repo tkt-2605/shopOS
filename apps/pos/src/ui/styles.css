@@ -776,8 +776,13 @@ tbody tr:hover { background: var(--accent-soft); }
 /* Double width and height on the printer; double height alone for `tall`. */
 .receipt-line.banner { font-size: 2em; line-height: 1.15; font-weight: 700; }
 .receipt-line.tall { font-size: 1.35em; line-height: 1.25; font-weight: 700; }
-.receipt-preview.paper-thermal_58 { max-width: 30em; }
-.receipt-preview.paper-thermal_80 { max-width: 39em; }
+/* Exactly the paper's columns wide, in the preview's own character width.
+   A box wider than the roll centred the centred lines on the box while the
+   left-aligned middle kept to the left edge -- the paper was right and the
+   preview looked crooked. The small print is 3/4 size, so its 56 columns fit
+   the same 42ch; the banner is double, so its 21 fit too. */
+.receipt-preview.paper-thermal_58 { box-sizing: content-box; width: 32ch; max-width: none; }
+.receipt-preview.paper-thermal_80 { box-sizing: content-box; width: 42ch; max-width: none; }
 
 /* The sheet preview is the printed page itself in a frame, not a drawing of it,
    so it is given the page's own proportions rather than the panel's. */
