@@ -1,7 +1,8 @@
+import type { HandedOver } from '../../domain/paymentMethods.js'
 import type { Money } from '../../money.js'
 import type { Qty } from '../../quantity.js'
 
-export type RefundMethod = 'cash' | 'upi' | 'card' | 'credit'
+export type RefundMethod = HandedOver | 'credit'
 
 export interface ReturnLineInput {
   billItemId: string

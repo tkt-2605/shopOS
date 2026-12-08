@@ -1,8 +1,20 @@
 import type { SqlDriver } from '../../db/driver.js'
 import { businessDate } from '../../dates.js'
 import { OPENING_ADVANCE_REF } from '../../domain/credit.js'
-import { credit, debit, tenderAccount, type AccountKey, type GlLine, type GlParty } from '../../domain/ledger.js'
+import { credit, debit, isAccount, type AccountKey, type GlLine, type GlParty } from '../../domain/ledger.js'
 import { voucherKind, kindOf, type Built } from './kinds.js'
+
+/**
+ * Where a way to pay lands in the books: its row's account (095). Cash to the
+ * drawer, credit to the khata, cheque and bank transfer to "UPI and bank
+ * transfers". A method with no row, or no account, is a bug to stop on, not a
+ * posting to guess at.
+ */
+async function tenderAccount(tx: SqlDriver, method: string): Promise<AccountKey> {
+  const row = await tx.get<{ account: string | null }>(`SELECT account FROM payment_methods WHERE id = ?`, [method])
+  if (!row?.account || !isAccount(row.account)) throw new Error(`no account for the tender "${method}"`)
+  return row.account
+}
 
 /*
  * What each kind of document posts.
@@ -80,11 +92,13 @@ async function billLines(tx: SqlDriver, billId: string): Promise<Built | null> {
   const tenders = await tx.query<{ method: string; amount: number }>(
     `SELECT method, amount FROM bill_payments WHERE bill_id = ?`, [billId])
   const cost = -(await stockValueOf(tx, 'bill', billId))
+  const tenderLines: Array<[AccountKey, { method: string; amount: number }]> = []
+  for (const p of tenders) tenderLines.push([await tenderAccount(tx, p.method), p])
 
   return {
     voucher,
     lines: [
-      ...tenders.map((p) => debit(tenderAccount(p.method), p.amount, p.method === 'credit' ? customer : null)),
+      ...tenderLines.map(([account, p]) => debit(account, p.amount, p.method === 'credit' ? customer : null)),
       credit('sales', t.taxable),
       ...outputTax(credit, t),
       // Signed: paise the customer paid on top are income, paise given up are not.
@@ -118,7 +132,7 @@ async function returnLines(tx: SqlDriver, returnId: string): Promise<Built | nul
   /* The credit note undoes the sale's income and tax. What goes back to the
      customer is the money (or the khata, for a credit note against it) and the
      points they paid with, which are no longer a cost to the shop. */
-  const refundAccount: AccountKey = ret.refund_method === 'credit' ? 'debtors' : tenderAccount(ret.refund_method)
+  const refundAccount: AccountKey = ret.refund_method === 'credit' ? 'debtors' : await tenderAccount(tx, ret.refund_method)
   return {
     voucher: { type: 'sales_return', id: returnId, postingDate: ret.posting_date },
     lines: [
@@ -153,7 +167,7 @@ async function paymentLines(tx: SqlDriver, paymentId: string): Promise<Built | n
   const partyAccount: AccountKey = supplier ? 'creditors' : 'debtors'
   const counter: AccountKey = pe.method === 'adjustment'
     ? (pe.reference === OPENING_ADVANCE_REF ? 'opening_balance' : 'write_off')
-    : tenderAccount(pe.method)
+    : await tenderAccount(tx, pe.method)
 
   const lines = pe.direction === 'out'
     ? [debit(partyAccount, pe.amount, party), credit(counter, pe.amount)]

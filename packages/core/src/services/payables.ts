@@ -1,3 +1,4 @@
+import type { HandedOver } from '../domain/paymentMethods.js'
 import { eq, sql, desc, and } from 'drizzle-orm'
 import type { SqlDriver } from '../db/driver.js'
 import { q, schema } from '../db/q.js'
@@ -35,8 +36,8 @@ export const OWED = sql<Money>`(
   - COALESCE((SELECT SUM(CASE WHEN p.direction = 'out' THEN p.amount ELSE -p.amount END) FROM payment_entries p
                WHERE p.supplier_id = suppliers.id AND p.party_type = 'supplier' AND p.docstatus = 1), 0))`
 
-/** How a supplier is paid. UPI covers a bank transfer; the account is "UPI and bank transfers". */
-export type SupplierPaymentMethod = 'cash' | 'upi' | 'card'
+/** How a supplier is paid: money that changes hands (095 added cheque and bank transfer). */
+export type SupplierPaymentMethod = HandedOver
 
 export type PaySupplierResult =
   | { ok: true; paymentId: string; docNo: string }

@@ -67,6 +67,7 @@ describe('migration 082', () => {
   })
 
   it('is breaking: a till below 082 cannot sync with one above it', () => {
-    expect(MIN_PEER_SCHEMA_VERSION).toBe(82)
+    // 82 or any breaking migration since; either keeps a till below 082 out.
+    expect(MIN_PEER_SCHEMA_VERSION).toBeGreaterThanOrEqual(82)
   })
 })

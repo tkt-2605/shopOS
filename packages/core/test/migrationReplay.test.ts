@@ -1,3 +1,4 @@
+import { applyRaw } from './rawMigrate.js'
 import { describe, it, expect } from 'vitest'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -49,10 +50,7 @@ function sound(db: Database.Database): void {
 }
 
 function apply(db: Database.Database, version: number, name: string): void {
-  db.exec('BEGIN')
-  db.exec(readFileSync(join(MIGRATIONS_DIR, name), 'utf8'))
-  db.exec(`PRAGMA user_version = ${version}`)
-  db.exec('COMMIT')
+  applyRaw(db, readFileSync(join(MIGRATIONS_DIR, name), 'utf8'), version)
 }
 
 /** Every table in the file, and how many rows are in it. */

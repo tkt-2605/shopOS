@@ -13,6 +13,7 @@ export * as Returns from '../domain/returns.js'
 export * as DocFormat from '../domain/docFormat.js'
 export * as HtmlTemplate from '../domain/htmlTemplate.js'
 export * as DocWords from '../domain/docWords.js'
+export { HANDED_OVER, methodName, isHandedOver, type HandedOver } from '../domain/paymentMethods.js'
 export type { TemplateProblem } from '../domain/htmlTemplate.js'
 export type { Block, BlockKind, DocFormat as DocFormatDef, PaperSize, FormatProblem } from '../domain/docFormat.js'
 export {

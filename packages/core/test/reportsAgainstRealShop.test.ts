@@ -1,3 +1,4 @@
+import { applyRaw } from './rawMigrate.js'
 import { describe, it, expect } from 'vitest'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -51,10 +52,7 @@ function migratedCopy(): { db: SqlDriver; dir: string } {
   const from = raw.pragma('user_version', { simple: true }) as number
   for (const m of MIGRATIONS) {
     if (m.version <= from) continue
-    raw.exec('BEGIN')
-    raw.exec(readFileSync(join(MIGRATIONS_DIR, m.name), 'utf8'))
-    raw.exec(`PRAGMA user_version = ${m.version}`)
-    raw.exec('COMMIT')
+    applyRaw(raw, readFileSync(join(MIGRATIONS_DIR, m.name), 'utf8'), m.version)
   }
   raw.close()
 

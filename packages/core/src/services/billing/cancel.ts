@@ -1,3 +1,4 @@
+import type { HandedOver } from '../../domain/paymentMethods.js'
 import { eq, and, isNull, notInArray, sql } from 'drizzle-orm'
 import type { SqlDriver } from '../../db/driver.js'
 import { q, schema } from '../../db/q.js'
@@ -105,7 +106,7 @@ export async function cancelBillIn(
         sessionId: session,
         direction: 'out',
         amount: tender.amount,
-        method: tender.method as 'cash' | 'upi' | 'card',
+        method: tender.method as HandedOver,
         sourceType: 'bill_cancel',
         sourceId: bill.id,
         userId: input.actorId,

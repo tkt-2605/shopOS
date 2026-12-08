@@ -1,6 +1,7 @@
 import {
   Reports as R, Quantity, type DateRange, type ClosedSession,
   type ProfitAndLoss, type BalanceSheet, type LedgerChecks, type GeneralLedger,
+  methodName,
 } from '@shopos/core'
 
 /*
@@ -139,7 +140,7 @@ export function tableFor(tab: Tab, data: Data | null): Table | null {
           { label: 'Bills', width: 1, right: true },
           { label: 'Amount', width: 1.4, right: true },
         ],
-        rows: data.tenders.map((r) => [r.method, String(r.count), rupeeCell(r.amount)]),
+        rows: data.tenders.map((r) => [methodName(r.method), String(r.count), rupeeCell(r.amount)]),
       }
     case 'staff':
       return {

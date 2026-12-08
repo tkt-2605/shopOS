@@ -60,18 +60,6 @@ export function isAccount(key: string): key is AccountKey {
   return Object.prototype.hasOwnProperty.call(ACCOUNTS, key)
 }
 
-/** Where a tender lands. Credit is the khata; points are what they cost the shop. */
-export function tenderAccount(method: string): AccountKey {
-  switch (method) {
-    case 'cash': return 'cash'
-    case 'upi': return 'upi'
-    case 'card': return 'card'
-    case 'credit': return 'debtors'
-    case 'loyalty': return 'loyalty'
-    default: throw new Error(`no account for the tender "${method}"`)
-  }
-}
-
 export interface GlParty {
   type: 'customer' | 'supplier'
   /** Null for goods bought from nobody named. */

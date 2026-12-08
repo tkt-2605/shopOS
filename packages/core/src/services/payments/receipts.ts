@@ -9,7 +9,7 @@ import { SUBMITTED, CANCELLED, assertCanApply, parseDocStatus } from '../../inte
 import { writeAudit } from '../../integrity/audit.js'
 import { recheckDocStatus } from '../../integrity/transition.js'
 import { nextDocNo, seriesPrefix } from '../numbering.js'
-import { openSessionFor, postCashMovement } from '../cash.js'
+import { openSessionFor, postCashMovement, type TenderMethod } from '../cash.js'
 import { loadOpenBills } from './outstanding.js'
 import { closedFor, type PeriodClosed } from '../books.js'
 import { requirePermission } from '../../integrity/permissions.js'
@@ -21,7 +21,7 @@ import { requireMayTakeMoney } from '../extraCounters.js'
  * cancelling a receipt taken by mistake.
  */
 
-export type ReceiptMethod = 'cash' | 'upi' | 'card' | 'adjustment'
+export type ReceiptMethod = Exclude<TenderMethod, 'credit' | 'loyalty'>
 
 export interface RecordPaymentInput {
   customerId: string
@@ -338,7 +338,7 @@ async function undoDrawer(tx: SqlDriver, paymentId: string, actorId: string, now
       sessionId: session,
       direction: m.direction === 'in' ? 'out' : 'in',
       amount: m.amount,
-      method: m.method as 'cash' | 'upi' | 'card',
+      method: m.method as ReceiptMethod,
       sourceType: `${m.sourceType}_cancel`,
       sourceId: paymentId,
       userId: actorId,

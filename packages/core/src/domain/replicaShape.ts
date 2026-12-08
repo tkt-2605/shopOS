@@ -96,6 +96,11 @@ export const REPLICATED: readonly RecordShape[] = [
     ],
   },
   { table: 'categories', key: 'id', lines: [] },
+  /* The accounts the books post to (089); `gl_entries.account` names one by
+     its id, and a way to pay names the one its money lands in. */
+  { table: 'accounts', key: 'id', lines: [] },
+  /* The ways to pay (095), ahead of the bills, payments and refunds that link to them. */
+  { table: 'payment_methods', key: 'id', lines: [] },
   { table: 'price_lists', key: 'id', lines: [] },
   { table: 'suppliers', key: 'id', lines: [] },
   { table: 'doc_formats', key: 'id', lines: [] },
@@ -186,9 +191,6 @@ export const REPLICATED: readonly RecordShape[] = [
   { table: 'web_orders', key: 'id', lines: [] },
   /* Which attachment is an item's photo. The row travels; the file does not. */
   { table: 'product_photos', key: 'product_id', lines: [] },
-  /* The accounts the books post to (089). Nothing points at a row by a foreign
-     key yet; `gl_entries.account` names one by its id. */
-  { table: 'accounts', key: 'id', lines: [] },
   /* Where stock is (090): Shop alone, until godowns. */
   { table: 'locations', key: 'id', lines: [] },
   /* What the shop's own fields are (091); their values travel on the record. */

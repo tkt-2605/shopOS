@@ -5,7 +5,9 @@ import type { Tender, TenderLine } from './PaymentDialog'
 const ROWS: { id: Tender; label: string }[] = [
   { id: 'cash', label: 'Cash' },
   { id: 'upi', label: 'UPI' },
-  { id: 'card', label: 'Card/NEFT' },
+  { id: 'card', label: 'Card' },
+  { id: 'cheque', label: 'Cheque' },
+  { id: 'neft', label: 'Bank transfer' },
   { id: 'credit', label: 'Credit' },
 ]
 
@@ -27,7 +29,7 @@ export function SplitTender({ due, canCredit, disabled, onPay, onBack }: {
   onPay: (tenders: TenderLine[]) => void
   onBack: () => void
 }) {
-  const [typed, setTyped] = useState<Record<Tender, string>>({ cash: '', upi: '', card: '', credit: '' })
+  const [typed, setTyped] = useState<Record<Tender, string>>({ cash: '', upi: '', card: '', cheque: '', neft: '', credit: '' })
   const boxes = useRef<Partial<Record<Tender, HTMLInputElement | null>>>({})
   const rows = ROWS.filter((r) => r.id !== 'credit' || canCredit)
 

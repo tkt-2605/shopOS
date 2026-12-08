@@ -327,7 +327,7 @@ describe('the set of tables it covers', () => {
     // batches, whose expiry is filled in after the fact; 076 bill_emails, a
     // note written again when a failed bill fails again; 080 web_accounts,
     // web_orders and product_photos, the storefront's; 089 accounts; 090 locations; 091 custom_fields.
-    expect(revTables.length).toBe(32)
+    expect(revTables.length).toBe(33)
 
     const triggers = new Set(
       (await fx.db.query<{ name: string }>(

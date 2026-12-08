@@ -501,13 +501,14 @@ export const billItems = sqliteTable('bill_items', {
 export const billPayments = sqliteTable('bill_payments', {
   id: text().primaryKey().notNull(),
   billId: text('bill_id').notNull().references(() => bills.id, { onDelete: 'cascade' }),
-  method: text().notNull(),
+  method: text().notNull().references(() => paymentMethods.id),
   amount: money().notNull(),
   reference: text(),
   /** What the customer handed over for a cash tender (070). Null is not asked. */
   tendered: money(),
 }, (table) => [
   index('idx_bill_payments_bill').on(table.billId),
+  index('idx_bill_payments_method').on(table.method),
 ])
 
 export const salesReturns = sqliteTable('sales_returns', {
@@ -519,7 +520,7 @@ export const salesReturns = sqliteTable('sales_returns', {
   postingDate: text('posting_date').notNull(),
   refundTotal: money('refund_total').default(ZERO).notNull(),
   taxReversed: money('tax_reversed').default(ZERO).notNull(),
-  refundMethod: text('refund_method').notNull(),
+  refundMethod: text('refund_method').notNull().references(() => paymentMethods.id),
   reason: text(),
   createdBy: text('created_by').notNull().references(() => users.id),
   rev: integer().default(1).notNull(),
@@ -538,6 +539,7 @@ export const salesReturns = sqliteTable('sales_returns', {
     name: 'sales_returns_amended_from_sales_returns_id_fk'
   })),
   index('idx_sales_returns_date').on(table.postingDate),
+  index('idx_sales_returns_refund_method').on(table.refundMethod),
   index('idx_sales_returns_credit_note').on(table.creditNoteId),
   index('idx_sales_returns_created_by').on(table.createdBy),
   index('idx_sales_returns_amended_from').on(table.amendedFrom),
@@ -573,7 +575,7 @@ export const paymentEntries = sqliteTable('payment_entries', {
   customerId: text('customer_id').references(() => customers.id),
   supplierId: text('supplier_id').references(() => suppliers.id),
   postingDate: text('posting_date').notNull(),
-  method: text().notNull(),
+  method: text().notNull().references(() => paymentMethods.id),
   amount: money().notNull(),
   reference: text(),
   notes: text(),
@@ -592,6 +594,7 @@ export const paymentEntries = sqliteTable('payment_entries', {
     name: 'payment_entries_amended_from_payment_entries_id_fk'
   })),
   index('idx_payment_entries_date').on(table.postingDate),
+  index('idx_payment_entries_method').on(table.method),
   index('idx_payment_entries_supplier').on(table.supplierId),
   index('idx_payment_entries_created_by').on(table.createdBy),
   index('idx_payment_entries_amended_from').on(table.amendedFrom),
@@ -1242,6 +1245,29 @@ export const accounts = sqliteTable('accounts', {
   rev: integer().default(1).notNull(),
   originId: text('origin_id'),
 })
+
+/**
+ * The ways to pay (095), each naming the account its money lands in. A bill's,
+ * a payment's and a refund's method link here; null `account` is an
+ * adjustment, posted as its payment says.
+ */
+export const paymentMethods = sqliteTable('payment_methods', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  account: text().references(() => accounts.id),
+  onBills: integer('on_bills').default(0).notNull(),
+  onPayments: integer('on_payments').default(0).notNull(),
+  onRefunds: integer('on_refunds').default(0).notNull(),
+  builtIn: integer('built_in').default(0).notNull(),
+  isActive: integer('is_active').default(1).notNull(),
+  sort: integer().default(0).notNull(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  rev: integer().default(1).notNull(),
+  originId: text('origin_id'),
+}, (table) => [
+  index('idx_payment_methods_account').on(table.account),
+])
 
 /** Where stock is kept (090): Shop alone, until godowns. */
 export const locations = sqliteTable('locations', {

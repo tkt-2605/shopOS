@@ -24,6 +24,8 @@ const METHODS: { id: RefundMethod; label: string; note: string }[] = [
   { id: 'cash', label: 'Cash', note: 'Out of the drawer that is open now.' },
   { id: 'upi', label: 'UPI', note: 'Sent back the way it came.' },
   { id: 'card', label: 'Card', note: 'Reversed on the machine.' },
+  { id: 'cheque', label: 'Cheque', note: 'A cheque written to the customer.' },
+  { id: 'neft', label: 'Bank transfer', note: 'Sent to the customer’s bank.' },
   { id: 'credit', label: 'Off their khata', note: 'Takes the amount off what they owe.' },
 ]
 

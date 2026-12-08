@@ -1,3 +1,4 @@
+import type { HandedOver } from '../domain/paymentMethods.js'
 import { eq, and, isNull, isNotNull, desc, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import type { SqlDriver } from '../db/driver.js'
@@ -12,7 +13,7 @@ import { postVoucherGl } from './ledger.js'
 import { requireMayTakeMoney } from './extraCounters.js'
 
 export type CashDirection = 'in' | 'out'
-export type TenderMethod = 'cash' | 'upi' | 'card' | 'credit' | 'loyalty' | 'adjustment'
+export type TenderMethod = HandedOver | 'credit' | 'loyalty' | 'adjustment'
 
 export interface CashMovementInput {
   sessionId: string

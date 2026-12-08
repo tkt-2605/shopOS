@@ -1,3 +1,4 @@
+import type { HandedOver } from '../../domain/paymentMethods.js'
 import type { Money } from '../../money.js'
 import type { Qty } from '../../quantity.js'
 import type { PriceSource } from '../../domain/pricing.js'
@@ -18,7 +19,7 @@ import type { BelowCostRefusal } from '../belowCost.js'
  */
 export const RULE_46F_THRESHOLD = 5_000_000 as Money
 
-export type PaymentMethod = 'cash' | 'upi' | 'card' | 'credit' | 'loyalty'
+export type PaymentMethod = HandedOver | 'credit' | 'loyalty'
 
 export interface BillLineInput {
   productId: string

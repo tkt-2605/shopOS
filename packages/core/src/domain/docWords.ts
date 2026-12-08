@@ -1,6 +1,6 @@
 import { COMPOSITION_STATEMENT } from './taxScheme.js'
 import { BILL_WORDING } from './wording.js'
-import { titleCase } from './docText.js'
+import { methodName } from './paymentMethods.js'
 
 /**
  * Every fixed word a printed bill carries, so a shop can say it its own way.
@@ -26,7 +26,7 @@ export type WordKey =
   | 'item' | 'hsn' | 'qty' | 'rate' | 'rate_before_tax' | 'taxable' | 'gst' | 'amount' | 'mrp' | 'save'
   | 'subtotal' | 'discount' | 'taxable_value' | 'cgst' | 'sgst' | 'igst' | 'cess' | 'round_off' | 'total'
   | 'tax' | 'total_tax'
-  | 'cash' | 'upi' | 'card' | 'credit' | 'cash_received' | 'change'
+  | 'cash' | 'upi' | 'card' | 'cheque' | 'neft' | 'credit' | 'cash_received' | 'change'
   | 'points_earned' | 'points_balance'
   | 'amount_in_words'
   | 'sign_for' | 'signatory' | 'signature'
@@ -97,6 +97,8 @@ export const WORDS: readonly WordDef[] = [
   { key: 'cash', block: 'payments', standard: 'Cash', on: 'both' },
   { key: 'upi', block: 'payments', standard: 'UPI', on: 'both' },
   { key: 'card', block: 'payments', standard: 'Card', on: 'both' },
+  { key: 'cheque', block: 'payments', standard: 'Cheque', on: 'both' },
+  { key: 'neft', block: 'payments', standard: 'Bank transfer', on: 'both' },
   { key: 'credit', block: 'payments', standard: 'Credit', on: 'both' },
   { key: 'cash_received', block: 'payments', standard: 'Cash received', on: 'roll' },
   { key: 'change', block: 'payments', standard: 'Change', on: 'roll' },
@@ -163,8 +165,9 @@ export function cleanWords(own: Record<string, unknown> | null | undefined): Wor
   return out
 }
 
-/** A payment method's word: the four the product names, title case for anything else. */
+const SAID: readonly string[] = ['cash', 'upi', 'card', 'cheque', 'neft', 'credit']
+
+/** A payment method's word: the shop's own for the ones it can reword, the method's name for the rest. */
 export function methodWord(method: string, say: (key: WordKey) => string): string {
-  if (method === 'cash' || method === 'upi' || method === 'card' || method === 'credit') return say(method)
-  return titleCase(method)
+  return SAID.includes(method) ? say(method as WordKey) : methodName(method)
 }

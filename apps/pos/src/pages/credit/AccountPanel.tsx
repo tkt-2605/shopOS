@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Money, customerAccount, recordPayment, applyAdvance, refundAdvance, cancelPayment, writeOff, periodClosedMessage,
-  type CustomerListItem, type CustomerStatementRow, type CustomerPayment, type CustomerAccount,
-} from '@shopos/core'
+  type CustomerListItem, type CustomerStatementRow, type CustomerPayment, type CustomerAccount, methodName} from '@shopos/core'
 import { useCore } from '../../core/CoreProvider'
 import { Modal, Field, Empty, Alert, Rupees } from '../../ui/components'
 import { useConfirm } from '../../ui/useConfirm'
@@ -27,7 +26,7 @@ export interface Account {
 }
 
 /** How the money is coming in, or that it is not coming in at all. */
-type Settle = 'cash' | 'upi' | 'card' | 'writeoff'
+type Settle = 'cash' | 'upi' | 'card' | 'cheque' | 'neft' | 'writeoff'
 
 export function AccountPanel({
   account, registerId, actorId, canTake, canUndo, onClose, onChanged,
@@ -370,7 +369,7 @@ export function AccountPanel({
                   </td>
                   <td className="num">{p.postingDate}</td>
                   <td>
-                    {p.method === 'adjustment' ? (p.reference ?? 'Adjustment') : p.method}
+                    {p.method === 'adjustment' ? (p.reference ?? 'Adjustment') : methodName(p.method)}
                     {p.notes && <div className="src">{p.notes}</div>}
                   </td>
                   <td className="r"><Rupees value={p.amount} /></td>
@@ -435,6 +434,8 @@ export function AccountPanel({
               <option value="cash">Cash</option>
               <option value="upi">UPI</option>
               <option value="card">Card</option>
+              <option value="cheque">Cheque</option>
+              <option value="neft">Bank transfer</option>
               <option value="writeoff">Write off — no money</option>
             </select>
           </Field>

@@ -1,3 +1,4 @@
+import { methodName } from '../../domain/paymentMethods.js'
 import { eq, and, ne, sql } from 'drizzle-orm'
 import type { SqlDriver } from '../../db/driver.js'
 import { q, schema } from '../../db/q.js'
@@ -312,5 +313,5 @@ export async function customerAccount(
 }
 
 function titleOf(method: string): string {
-  return method === 'upi' ? 'UPI' : method.charAt(0).toUpperCase() + method.slice(1)
+  return methodName(method)
 }

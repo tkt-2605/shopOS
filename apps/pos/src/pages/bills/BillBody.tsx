@@ -1,4 +1,4 @@
-import { Money, Quantity, type BillDetail, type ReturnListItem } from '@shopos/core'
+import { Money, Quantity, type BillDetail, type ReturnListItem, methodName } from '@shopos/core'
 import { Alert, Rupees, DocStatusBadge } from '../../ui/components'
 import { Attachments } from '../../ui/Attachments'
 import { BillEmailLine } from '../../ui/BillEmailLine'
@@ -80,7 +80,7 @@ export function BillBody({
       </div>
 
       <div style={{ fontSize: 13, color: 'var(--ink-2)' }}>
-        Paid by {bill.payments.map((p) => `${p.method} ${Money.formatWithSymbol(p.amount)}`).join(', ') || '—'}
+        Paid by {bill.payments.map((p) => `${methodName(p.method)} ${Money.formatWithSymbol(p.amount)}`).join(', ') || '—'}
       </div>
 
       {returns.length > 0 && (

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   Money, Permissions, getOrOpenSession, openSessionFor, sessionSummary, closeSession,
-  recordPayout, countDrawer, sessionMovements, type SessionSummary, type SessionMovement,
-} from '@shopos/core'
+  recordPayout, countDrawer, sessionMovements, type SessionSummary, type SessionMovement, methodName} from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
 import { Card, Modal, Field, Empty, Alert, Rupees } from '../ui/components'
 import { useShopChanged } from '../core/useShopChanged'
@@ -184,7 +183,7 @@ export default function CashCounter() {
                   {m.sourceType.replace(/_/g, ' ')}
                   {m.reference && <div className="src">{m.reference}</div>}
                 </td>
-                <td>{m.method}</td>
+                <td>{methodName(m.method)}</td>
                 <td className="r">{m.direction === 'in' ? <Rupees value={m.amount} /> : ''}</td>
                 <td className="r">{m.direction === 'out' ? <Rupees value={m.amount} /> : ''}</td>
               </tr>

@@ -1,9 +1,9 @@
 import {
   Reports as R, Money, Quantity, type ClosedSession,
-  type ProfitAndLoss, type BalanceSheet, type LedgerChecks, type AccountBalance,
+  type ProfitAndLoss, type BalanceSheet, type LedgerChecks, type AccountBalance, methodName,
 } from '@shopos/core'
 import { Empty, Alert, Rupees } from '../../ui/components'
-import { longDate, titleCase } from './tableFor'
+import { longDate } from './tableFor'
 
 /* Each report's table as the screen shows it. The file and the page are built from `tableFor` instead. */
 
@@ -137,7 +137,7 @@ export function TendersTable({ rows }: { rows: R.TenderRow[] }) {
       <tbody>
         {rows.map((r) => (
           <tr key={r.method}>
-            <td>{titleCase(r.method)}</td>
+            <td>{methodName(r.method)}</td>
             <td className="r num">{r.count}</td>
             <td className="r"><Rupees value={r.amount} /></td>
             <td className="r num">{total === 0 ? '—' : `${Math.round((r.amount / total) * 100)}%`}</td>

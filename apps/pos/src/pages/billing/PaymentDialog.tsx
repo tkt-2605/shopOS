@@ -5,7 +5,7 @@ import type { ShortLine } from './cart'
 import { cashNotes } from './cashNotes'
 import { SplitTender } from './SplitTender'
 
-export type Tender = 'cash' | 'upi' | 'card' | 'credit'
+export type Tender = 'cash' | 'upi' | 'card' | 'cheque' | 'neft' | 'credit'
 
 /** One part of what the bill is paid with. `tendered` is the cash handed over, on a cash part. */
 export interface TenderLine { method: Tender; amount: Money.Money; tendered?: Money.Money }
@@ -208,7 +208,7 @@ export function PaymentDialog({
             <span className="key-hint">Enter</span>
           </button>
           <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('upi')}>UPI <span className="key-hint">F6</span></button>
-          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('card')}>Card/NEFT <span className="key-hint">F7</span></button>
+          <button className="btn lg" disabled={blockedOnShort || busy} onClick={() => payAll('card')}>Card <span className="key-hint">F7</span></button>
           <button
             className="btn lg"
             disabled={blockedOnShort || busy || !customer}
@@ -216,9 +216,13 @@ export function PaymentDialog({
           >
             Credit <span className="key-hint">F8</span>
           </button>
+          {/* No keys of their own: a cheque or a transfer is the rare bill, and
+              the reference worth noting is asked on the customer's account. */}
+          <button className="btn" disabled={blockedOnShort || busy} onClick={() => payAll('cheque')}>Cheque</button>
+          <button className="btn" disabled={blockedOnShort || busy} onClick={() => payAll('neft')}>Bank transfer</button>
           <button className="btn" style={{ gridColumn: '1 / -1' }} disabled={blockedOnShort || busy}
             onClick={() => setSplitting(true)}>
-            Split — part cash, part UPI, card/NEFT or credit <span className="key-hint">F9</span>
+            Split — part cash, part UPI, card, cheque, transfer or credit <span className="key-hint">F9</span>
           </button>
         </div>
       )}

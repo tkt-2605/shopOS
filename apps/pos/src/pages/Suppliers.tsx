@@ -311,7 +311,9 @@ export default function Suppliers() {
             </Field>
             <Field label="Paid by" hint={payMethod === 'cash' ? 'Comes out of the drawer open at this counter.' : undefined}>
               <select className="select" value={payMethod} onChange={(e) => setPayMethod(e.target.value as SupplierPaymentMethod)}>
-                <option value="upi">UPI or bank transfer</option>
+                <option value="upi">UPI</option>
+                <option value="neft">Bank transfer</option>
+                <option value="cheque">Cheque</option>
                 <option value="cash">Cash</option>
                 <option value="card">Card</option>
               </select>
