@@ -3,7 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { migrate, bootstrap, getSetting, shortShopId, type SqlDriver } from '@shopos/core'
 import { openMemoryDatabase } from '../../../packages/core/src/db/node-driver'
 import { MIGRATIONS } from '../../../packages/core/src/db/migrations'
-import { supportCode, supportLine, spokenShop, helpMessage } from '../src/core/support'
+import { supportCode, supportLine, spokenShop, helpMessage, remoteAddress } from '../src/core/support'
 
 /**
  * Getting help from the counter: the support code a shopkeeper reads out, the
@@ -25,13 +25,15 @@ const rust: {
   whatsapp: boolean
   remote: unknown
   sent: string[]
-} = { phone: null, whatsapp: false, remote: { outcome: 'notInstalled' }, sent: [] }
+  opened: number
+} = { phone: null, whatsapp: false, remote: { outcome: 'notInstalled' }, sent: [], opened: 0 }
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (command: string, args?: { text?: string }) => {
     if (command === 'support_contact') return { phone: rust.phone, whatsapp: rust.whatsapp }
     if (command === 'support_whatsapp') { rust.sent.push(args!.text!); return null }
     if (command === 'start_remote_help') return rust.remote
+    if (command === 'get_anydesk') { rust.opened++; return null }
     throw new Error(`no command ${command}`)
   },
 }))
@@ -46,7 +48,7 @@ beforeEach(async () => {
   registerId = seed.registerId
   shop = shortShopId((await getSetting(db, 'shop_id'))!)
   core.db = db
-  Object.assign(rust, { phone: null, whatsapp: false, remote: { outcome: 'notInstalled' }, sent: [] })
+  Object.assign(rust, { phone: null, whatsapp: false, remote: { outcome: 'notInstalled' }, sent: [], opened: 0 })
 })
 afterEach(async () => {
   cleanup()
@@ -104,6 +106,39 @@ describe('the Get help screen', () => {
   it('says when there is no remote-help program, rather than doing nothing', async () => {
     render(<GetHelp onClose={() => {}} />)
     fireEvent.click(await screen.findByText('Start remote help'))
-    expect(await screen.findByText(/Neither RustDesk nor AnyDesk/)).toBeTruthy()
+    expect(await screen.findByText(/AnyDesk is not on this computer yet/)).toBeTruthy()
+  })
+
+  it('opens AnyDesk’s download page from the button', async () => {
+    render(<GetHelp onClose={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Download AnyDesk' }))
+    await waitFor(() => expect(rust.opened).toBe(1))
+  })
+
+  it('sends the AnyDesk number on WhatsApp with the support code, and only a whole number', async () => {
+    Object.assign(rust, { phone: '+91 98765 43210', whatsapp: true })
+    render(<GetHelp onClose={() => {}} />)
+    await screen.findByText('+91 98765 43210')
+    const send = screen.getByText('Send on WhatsApp') as HTMLButtonElement
+    const box = screen.getByLabelText('AnyDesk number')
+    fireEvent.change(box, { target: { value: '123 456' } })
+    expect(send.disabled).toBe(true)
+    fireEvent.change(box, { target: { value: '1 234 567 890' } })
+    expect(send.disabled).toBe(false)
+    fireEvent.click(send)
+    await waitFor(() => expect(rust.sent).toHaveLength(1))
+    expect(rust.sent[0]).toContain('AnyDesk: 1234567890')
+    expect(rust.sent[0]).toContain(`Support code: ${shop}`)
+  })
+})
+
+describe('the AnyDesk number', () => {
+  it('takes nine or ten digits, spaced or not, or an alias', () => {
+    expect(remoteAddress(' 123 456 789 ')).toBe('123456789')
+    expect(remoteAddress('1-234-567-890')).toBe('1234567890')
+    expect(remoteAddress('ks-supermart@ad')).toBe('ks-supermart@ad')
+    expect(remoteAddress('12345')).toBeNull()
+    expect(remoteAddress('12345678901')).toBeNull()
+    expect(remoteAddress('')).toBeNull()
   })
 })

@@ -6,6 +6,7 @@ import { appVersion } from '../core/version'
 import { copyText } from '../core/clipboard'
 import {
   supportCode, supportLine, spokenShop, helpMessage, supportContact, openWhatsApp, startRemoteHelp,
+  getAnyDesk, remoteAddress, remoteHelpMessage,
   type SupportCode, type SupportContact, type RemoteHelp,
 } from '../core/support'
 import { Modal, Alert } from './components'
@@ -26,6 +27,8 @@ export function GetHelp({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [remote, setRemote] = useState<RemoteHelp | null>(null)
+  const [address, setAddress] = useState('')
+  const [downloadProblem, setDownloadProblem] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -60,6 +63,16 @@ export function GetHelp({ onClose }: { onClose: () => void }) {
 
   async function remoteHelp() {
     setRemote(await startRemoteHelp())
+  }
+
+  async function downloadAnyDesk() {
+    setDownloadProblem(await getAnyDesk())
+  }
+
+  async function sendAddress() {
+    const id = remoteAddress(address)
+    if (!code || id === null) return
+    setProblem(await openWhatsApp(remoteHelpMessage(code, id)))
   }
 
   return (
@@ -114,17 +127,45 @@ export function GetHelp({ onClose }: { onClose: () => void }) {
             Only while you are talking to support and can watch what they do. Close the
             program when they have finished. Billing carries on as normal while it is open.
           </p>
-          <button className="btn sm" onClick={() => void remoteHelp()}>Start remote help</button>
+          <div className="get-help-row">
+            <button className="btn sm" onClick={() => void remoteHelp()}>Start remote help</button>
+            <button className="btn sm" onClick={() => void downloadAnyDesk()}>Download AnyDesk</button>
+          </div>
           {remote?.outcome === 'started' && (
-            <Alert kind="ok">{remote.program} is open. Read support the number it shows.</Alert>
-          )}
-          {remote?.outcome === 'notInstalled' && (
-            <Alert>
-              Neither RustDesk nor AnyDesk is on this machine. Support will tell you which one to
-              download.
+            <Alert kind="ok">
+              {remote.program} is open. Type the number it shows under “This Desk” below and send it.
             </Alert>
           )}
+          {remote?.outcome === 'notInstalled' && (
+            <Alert>AnyDesk is not on this computer yet. Follow the steps below.</Alert>
+          )}
           {remote?.outcome === 'failed' && <Alert>{remote.error}</Alert>}
+          {downloadProblem && <Alert>{downloadProblem}</Alert>}
+          <ol className="get-help-steps">
+            <li>Press <b>Download AnyDesk</b>. AnyDesk’s page opens in the browser: press its Download button.</li>
+            <li>Open the file it saves (AnyDesk.exe, in Downloads). There is nothing to install.</li>
+            <li>AnyDesk shows a 9 or 10 digit number under “This Desk”. Type it here and send it to support.</li>
+            <li>When support connects, AnyDesk asks: press <b>Accept</b>. Close AnyDesk when they have finished.</li>
+          </ol>
+          <div className="get-help-row">
+            <input
+              className="get-help-input num"
+              placeholder="AnyDesk number"
+              aria-label="AnyDesk number"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+            <button
+              className="btn sm primary"
+              disabled={!code || !contact?.whatsapp || remoteAddress(address) === null}
+              onClick={() => void sendAddress()}
+            >
+              Send on WhatsApp
+            </button>
+          </div>
+          {contact && !contact.whatsapp && contact.phone && (
+            <span className="get-help-note">Or ring {contact.phone} and read the number out.</span>
+          )}
         </section>
 
         <HelpArticles />

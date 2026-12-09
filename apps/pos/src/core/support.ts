@@ -82,3 +82,30 @@ export async function startRemoteHelp(): Promise<RemoteHelp> {
     return { outcome: 'failed', error: err instanceof Error ? err.message : String(err) }
   }
 }
+
+/** Opens AnyDesk's download page; the address is fixed on the Rust side. */
+export async function getAnyDesk(): Promise<string | null> {
+  try {
+    await invoke('get_anydesk')
+    return null
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err)
+  }
+}
+
+/**
+ * The address AnyDesk shows under "This Desk", as typed: nine or ten digits,
+ * with or without the spaces AnyDesk shows between groups, or a name such as `shop@ad`. Null when
+ * it is neither, so a half-typed number is not sent.
+ */
+export function remoteAddress(raw: string): string | null {
+  const text = raw.trim()
+  if (/^[\w.-]+@[\w.-]+$/.test(text)) return text
+  const digits = text.replace(/[\s-]/g, '')
+  return /^\d{9,10}$/.test(digits) ? digits : null
+}
+
+/** The WhatsApp message that hands support the AnyDesk address. */
+export function remoteHelpMessage(code: SupportCode, address: string): string {
+  return `ShopOS help, please. Remote help is open.\nSupport code: ${supportLine(code)}\nAnyDesk: ${address}\nWhat happened: `
+}

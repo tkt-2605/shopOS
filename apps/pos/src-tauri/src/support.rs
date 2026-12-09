@@ -69,6 +69,16 @@ pub fn start_remote_help() -> Result<RemoteHelp, String> {
     Ok(RemoteHelp::NotInstalled)
 }
 
+/// AnyDesk's own download page. Fixed here, like the WhatsApp address: the
+/// webview asks for "the AnyDesk page" and cannot name another.
+const ANYDESK_DOWNLOAD: &str = "https://anydesk.com/en/downloads/windows";
+
+/// Opens AnyDesk's download page in the machine's browser.
+#[tauri::command]
+pub fn get_anydesk() -> Result<(), String> {
+    open_in_browser(ANYDESK_DOWNLOAD)
+}
+
 fn baked(value: Option<&str>) -> Option<String> {
     value.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
 }
@@ -126,10 +136,12 @@ fn remote_programs() -> Vec<(&'static str, PathBuf)> {
         for base in [env("ProgramFiles(x86)"), env("ProgramFiles")].into_iter().flatten() {
             found.push(("AnyDesk", base.join("AnyDesk").join("AnyDesk.exe")));
         }
-        // AnyDesk is most often run straight from the download, never installed.
+        // AnyDesk is most often run straight from the download, never installed,
+        // and a second download is saved as "AnyDesk (1).exe".
         if let Some(home) = env("USERPROFILE") {
-            found.push(("AnyDesk", home.join("Downloads").join("AnyDesk.exe")));
-            found.push(("AnyDesk", home.join("Desktop").join("AnyDesk.exe")));
+            for folder in [home.join("Downloads"), home.join("Desktop")] {
+                found.extend(downloaded_anydesk(&folder).into_iter().map(|p| ("AnyDesk", p)));
+            }
         }
     }
     #[cfg(not(windows))]
@@ -138,6 +150,24 @@ fn remote_programs() -> Vec<(&'static str, PathBuf)> {
         found.push(("AnyDesk", PathBuf::from("/usr/bin/anydesk")));
     }
     found
+}
+
+/// AnyDesk downloads in a folder, newest first: `AnyDesk.exe`, `AnyDesk (1).exe`.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn downloaded_anydesk(folder: &std::path::Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
+    let mut found: Vec<(std::time::SystemTime, PathBuf)> = entries
+        .flatten()
+        .filter(|e| is_anydesk_download(&e.file_name().to_string_lossy()))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.into_iter().map(|(_, p)| p).collect()
+}
+
+fn is_anydesk_download(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.starts_with("anydesk") && lower.ends_with(".exe")
 }
 
 #[cfg(test)]
@@ -157,6 +187,20 @@ mod tests {
     fn nothing_in_the_message_can_add_to_the_address() {
         let link = wa_link("919876543210", "x&phone=1#y");
         assert!(link.ends_with("?text=x%26phone%3D1%23y"));
+    }
+
+    #[test]
+    fn a_renamed_download_is_still_anydesk() {
+        assert!(is_anydesk_download("AnyDesk.exe"));
+        assert!(is_anydesk_download("AnyDesk (1).exe"));
+        assert!(is_anydesk_download("anydesk_setup.EXE"));
+        assert!(!is_anydesk_download("AnyDesk.zip"));
+        assert!(!is_anydesk_download("NotAnyDesk.exe"));
+    }
+
+    #[test]
+    fn the_download_page_is_anydesks_own() {
+        assert!(ANYDESK_DOWNLOAD.starts_with("https://anydesk.com/"));
     }
 
     #[test]

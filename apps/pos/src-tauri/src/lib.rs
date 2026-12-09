@@ -306,6 +306,7 @@ pub fn run() {
             support::support_contact,
             support::support_whatsapp,
             support::start_remote_help,
+            support::get_anydesk,
             support_data::support_data_make,
             support_data::support_data_save,
             support_data::support_data_send,
