@@ -343,7 +343,7 @@ export default function Reports() {
             {tab === 'books' && <BooksTable pl={data.pl} bs={data.bs} checks={data.checks} asOf={range.to} />}
             {tab === 'ledger' && <>
               <LedgerFilters view={ledgerView} parties={parties} onChange={setLedgerView} />
-              <PartyLedger db={db} view={ledgerView} parties={parties} range={range} ledger={data.ledger} />
+              <PartyLedger party={data.party ?? null} ledger={data.ledger} range={range} />
             </>}
           </Card>
 

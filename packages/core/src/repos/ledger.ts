@@ -151,33 +151,64 @@ export async function partyBalance(
 }
 
 /**
- * Who the books name, and how often: a customer or supplier appears on an entry
- * only for what went through their account -- credit taken, paid against,
- * handed back -- never for a bill paid at the counter. Keyed `customer:<id>`
- * or `supplier:<id>`, as the ledger page's filter is.
+ * Whether a customer record is the shop's stand-in for nobody in particular.
+ * The seed makes one called "Walk-in"; shops spell it a few ways.
  */
-export async function ledgerParties(db: SqlDriver): Promise<Map<string, number>> {
-  // raw: a count per party over the partial party index; nothing to build.
-  const rows = await db.query<{ party: string; n: number }>(
-    `SELECT party_type || ':' || party_id AS party, COUNT(*) AS n
-       FROM gl_entries WHERE party_id IS NOT NULL GROUP BY party_type, party_id`,
-  )
-  return new Map(rows.map((r) => [r.party, r.n]))
+export function namesWalkIn(name: string): boolean {
+  return /^walk[\s-]?in\b/i.test(name.trim())
 }
 
-/** Bills a customer paid in full at the counter over a range: on no account, and on their statement. */
-export async function paidAtCounter(
-  db: SqlDriver, customerId: string, range: { from: string; to: string },
-): Promise<number> {
-  // raw: one count with a NOT EXISTS the builder says no more plainly.
-  const row = await db.get<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM bills b
-      WHERE b.customer_id = ? AND b.docstatus = 1 AND b.kind = 'sale'
-        AND b.posting_date BETWEEN ? AND ?
-        AND NOT EXISTS (SELECT 1 FROM bill_payments p WHERE p.bill_id = b.id AND p.method = 'credit')`,
-    [customerId, range.from, range.to],
+export interface WalkInLine {
+  kind: 'bill' | 'return'
+  id: string
+  docNo: string
+  postingDate: string
+  /** How it was paid, or refunded, in the shop's own names. */
+  paidBy: string
+  /** What the bill came to, or what the return gave back. */
+  amount: Money
+}
+
+export interface WalkInSales {
+  lines: WalkInLine[]
+  bills: number
+  sold: Money
+  returned: Money
+}
+
+/**
+ * Counter sales to nobody in particular: bills that name no customer, or name
+ * the shop's "Walk-in" record. The books name nobody on these -- they are cash
+ * against sales -- so the ledger had nothing to show for "Walk-in" and looked
+ * broken. This is the list a shopkeeper means by it.
+ */
+export async function walkInSales(db: SqlDriver, range: { from: string; to: string }): Promise<WalkInSales> {
+  const walkIns = (await db.query<{ id: string; name: string }>('SELECT id, name FROM customers'))
+    .filter((c) => namesWalkIn(c.name)).map((c) => c.id)
+  const who = `(b.customer_id IS NULL${walkIns.length ? ` OR b.customer_id IN (${walkIns.map(() => '?').join(', ')})` : ''})`
+  // raw: a GROUP_CONCAT of the methods each bill was paid by, and the same walk-in test on two documents.
+  const bills = await db.query<{ id: string; docNo: string; postingDate: string; paidBy: string | null; amount: Money }>(
+    `SELECT b.id, b.doc_no AS docNo, b.posting_date AS postingDate, b.grand_total AS amount,
+            (SELECT GROUP_CONCAT(COALESCE(m.name, p.method), ', ') FROM bill_payments p
+               LEFT JOIN payment_methods m ON m.id = p.method WHERE p.bill_id = b.id) AS paidBy
+       FROM bills b
+      WHERE ${who} AND b.docstatus = 1 AND b.kind = 'sale' AND b.posting_date BETWEEN ? AND ?`,
+    [...walkIns, range.from, range.to],
   )
-  return row?.n ?? 0
+  const returns = await db.query<{ id: string; docNo: string; postingDate: string; paidBy: string | null; amount: Money }>(
+    `SELECT r.id, r.doc_no AS docNo, r.posting_date AS postingDate, r.refund_total AS amount,
+            COALESCE(m.name, r.refund_method) AS paidBy
+       FROM sales_returns r JOIN bills b ON b.id = r.bill_id
+       LEFT JOIN payment_methods m ON m.id = r.refund_method
+      WHERE ${who} AND r.docstatus = 1 AND r.posting_date BETWEEN ? AND ?`,
+    [...walkIns, range.from, range.to],
+  )
+  const lines: WalkInLine[] = [
+    ...bills.map((r) => ({ kind: 'bill' as const, ...r, paidBy: r.paidBy ?? '' })),
+    ...returns.map((r) => ({ kind: 'return' as const, ...r, paidBy: r.paidBy ?? '' })),
+  ].sort((x, y) => x.postingDate.localeCompare(y.postingDate) || x.docNo.localeCompare(y.docNo))
+  const sum = (k: WalkInLine['kind']) => lines.filter((l) => l.kind === k).reduce((t, l) => t + l.amount, 0) as Money
+  return { lines, bills: bills.length, sold: sum('bill'), returned: sum('return') }
 }
 
 /** What each kind of document is called on the ledger page. */

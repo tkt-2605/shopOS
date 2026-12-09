@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react'
-import { Ledger, Money, ledgerParties, listSuppliers, searchCustomers, type GeneralLedger, type SqlDriver } from '@shopos/core'
-import { Empty, Rupees } from '../../ui/components'
+import { Ledger, Money, listSuppliers, namesWalkIn, searchCustomers, type GeneralLedger, type SqlDriver } from '@shopos/core'
+import { Empty, Field, Rupees } from '../../ui/components'
 
 /**
- * What the ledger tab is narrowed to. Everything, to begin with; the
- * customers' account is every credit sale and every payment against it, and
- * one customer on top of that is their khata.
+ * What the ledger tab is showing: the whole books, perhaps one book of them,
+ * or one person's account.
  */
 export interface LedgerView {
   account: Ledger.AccountKey | ''
-  /** `customer:<id>` or `supplier:<id>`, or empty for everybody. */
+  /** `customer:<id>`, `supplier:<id>`, `walkin`, or empty for the whole books. */
   party: string
+  /** The person's name, for the heading of a saved copy. */
+  name?: string
 }
 
 export const EVERYTHING: LedgerView = { account: '', party: '' }
+export const WALK_IN = 'walkin'
 
 export function ledgerFilter(view: LedgerView): {
   account: Ledger.AccountKey | null
@@ -38,26 +40,39 @@ export function drCr(amount: number): string {
   return `${Money.format(Math.abs(amount) as Money.Money)} ${amount > 0 ? 'Dr' : 'Cr'}`
 }
 
-/** A customer or supplier the filter can name, and how many entries the books hold for them. */
-export interface Party { key: string; name: string; entries: number }
+/** A customer or supplier the ledger can be opened on. */
+export interface Party { key: string; name: string; type: 'customer' | 'supplier' }
 
-/** Every customer and supplier, with what the books hold for each. */
+/**
+ * Every customer and supplier. The shop's "Walk-in" record is left out: it has
+ * an entry of its own, which also gathers the bills that name nobody.
+ */
 export function useParties(db: SqlDriver): Party[] {
   const [parties, setParties] = useState<Party[]>([])
   useEffect(() => {
     let live = true
-    void Promise.all([searchCustomers(db, '', 1000), listSuppliers(db, true), ledgerParties(db)])
-      .then(([customers, suppliers, counts]) => {
+    void Promise.all([searchCustomers(db, '', 1000), listSuppliers(db, true)])
+      .then(([customers, suppliers]) => {
         if (!live) return
-        const party = (key: string, name: string) => ({ key, name, entries: counts.get(key) ?? 0 })
+        const byName = (a: Party, b: Party) => a.name.localeCompare(b.name)
         setParties([
-          ...customers.map((c) => party(`customer:${c.id}`, `${c.name} · customer`)),
-          ...suppliers.map((s) => party(`supplier:${s.id}`, `${s.name} · supplier`)),
-        ].sort((a, b) => a.name.localeCompare(b.name)))
+          ...customers.filter((c) => !namesWalkIn(c.name))
+            .map((c): Party => ({ key: `customer:${c.id}`, name: c.name, type: 'customer' })).sort(byName),
+          ...suppliers.map((s): Party => ({ key: `supplier:${s.id}`, name: s.name, type: 'supplier' })).sort(byName),
+        ])
       })
     return () => { live = false }
   }, [db])
   return parties
+}
+
+/** One line under the pickers saying what the table below is. */
+function whatThisIs(view: LedgerView): string {
+  if (view.party === WALK_IN) return 'Bills that name no customer, and returns against them.'
+  if (view.party.startsWith('customer:')) return 'Every bill, payment and return. The balance is what they owe after each.'
+  if (view.party.startsWith('supplier:')) return 'What was bought from them on credit, and what was paid to them.'
+  if (view.account === 'debtors') return 'Every credit sale and every payment against one.'
+  return 'Every entry in the books for this range.'
 }
 
 export function LedgerFilters({ view, parties, onChange }: {
@@ -65,41 +80,47 @@ export function LedgerFilters({ view, parties, onChange }: {
   parties: readonly Party[]
   onChange: (view: LedgerView) => void
 }) {
-  /* Those the books name first: a customer who always paid at the counter has
-     no entries here, and picking one looked like a filter that did not work. */
-  const named = parties.filter((p) => p.entries > 0)
-  const unnamed = parties.filter((p) => p.entries === 0)
-
+  const customers = parties.filter((p) => p.type === 'customer')
+  const suppliers = parties.filter((p) => p.type === 'supplier')
   const accounts = Object.entries(Ledger.ACCOUNTS) as [Ledger.AccountKey, { name: string }][]
+
+  function pick(key: string) {
+    const name = key === WALK_IN ? 'Walk-in' : parties.find((p) => p.key === key)?.name
+    // A person's account is one account already, so the book is let go.
+    onChange(key ? { account: '', party: key, ...(name ? { name } : {}) } : { ...EVERYTHING, account: view.account })
+  }
+
   return (
-    <div className="filter-bar">
-      <select
-        className="select" style={{ width: 240 }} aria-label="Book" value={view.account}
-        onChange={(e) => onChange({ ...view, account: e.target.value as LedgerView['account'] })}
-      >
-        <option value="">Every book</option>
-        {accounts.map(([key, a]) => <option key={key} value={key}>{a.name}</option>)}
-      </select>
-      <select
-        className="select" style={{ width: 260 }} aria-label="Customer or supplier" value={view.party}
-        onChange={(e) => onChange({ ...view, party: e.target.value })}
-      >
-        <option value="">Every customer and supplier</option>
-        {named.length > 0 && (
-          <optgroup label="With a running account">
-            {named.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-          </optgroup>
+    <div style={{ marginBottom: 10 }}>
+      <div className="filter-bar">
+        <Field label="Whose">
+          <select className="select" style={{ width: 280 }} aria-label="Whose" value={view.party}
+            onChange={(e) => pick(e.target.value)}>
+            <option value="">The whole books</option>
+            <option value={WALK_IN}>Walk-in (no customer named)</option>
+            {customers.length > 0 && (
+              <optgroup label="Customers">
+                {customers.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+              </optgroup>
+            )}
+            {suppliers.length > 0 && (
+              <optgroup label="Suppliers">
+                {suppliers.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+              </optgroup>
+            )}
+          </select>
+        </Field>
+        {!view.party && (
+          <Field label="Book">
+            <select className="select" style={{ width: 220 }} aria-label="Book" value={view.account}
+              onChange={(e) => onChange({ ...view, account: e.target.value as LedgerView['account'] })}>
+              <option value="">Every book</option>
+              {accounts.map(([key, a]) => <option key={key} value={key}>{a.name}</option>)}
+            </select>
+          </Field>
         )}
-        {unnamed.length > 0 && (
-          <optgroup label="No account entries (paid at the counter)">
-            {unnamed.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
-          </optgroup>
-        )}
-      </select>
-      <button className="btn sm" onClick={() => onChange({ account: 'debtors', party: '' })}>
-        All khata
-      </button>
-      {(view.account || view.party) && <button className="btn ghost sm" onClick={() => onChange(EVERYTHING)}>Clear</button>}
+      </div>
+      <div className="src" style={{ marginTop: 6 }}>{whatThisIs(view)}</div>
     </div>
   )
 }

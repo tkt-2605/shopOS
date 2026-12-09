@@ -1,6 +1,7 @@
 import {
   Reports as R, Quantity, type DateRange, type ClosedSession,
   type ProfitAndLoss, type BalanceSheet, type LedgerChecks, type GeneralLedger,
+  type CustomerAccount, type WalkInSales,
   methodName,
 } from '@shopos/core'
 
@@ -30,7 +31,15 @@ export interface Data {
   checks: LedgerChecks
   /** Every entry in the books for the range, narrowed as the ledger tab says. */
   ledger: GeneralLedger
+  /** The person the ledger tab is opened on, when it is a customer or walk-in. */
+  party?: PartyData | null
 }
+
+/** What the ledger tab shows for a person rather than the books' own entries. */
+export type PartyData =
+  | { type: 'customer'; name: string; statement: CustomerAccount }
+  | { type: 'walkin'; sales: WalkInSales }
+
 
 /**
  * One description of each report's table, which both the CSV and the PDF are
@@ -172,14 +181,60 @@ export function tableFor(tab: Tab, data: Data | null): Table | null {
           r.notes ?? '',
         ]),
       }
-    case 'ledger':
+    case 'ledger': {
+      const party = data.party
+      if (party?.type === 'customer') {
+        const st = party.statement
+        return {
+          name: 'statement',
+          title: `Statement, ${party.name}`,
+          columns: [
+            { label: 'Date', width: 1.1 },
+            { label: 'Document', width: 1.4 },
+            { label: 'What', width: 2.4 },
+            { label: 'Charged', width: 1, right: true },
+            { label: 'Paid', width: 1, right: true },
+            { label: 'Balance', width: 1.1, right: true },
+          ],
+          rows: [
+            ['', '', 'Balance brought forward', '', '', rupeeCell(st.openingBalance)],
+            ...st.entries.map((e) => [
+              e.postingDate, e.docNo, e.description,
+              e.debit > 0 ? rupeeCell(e.debit) : '', e.credit > 0 ? rupeeCell(e.credit) : '',
+              rupeeCell(e.balance),
+            ]),
+            ['', '', 'Total', rupeeCell(st.totals.bought), rupeeCell(st.totals.paid), rupeeCell(st.closingBalance)],
+          ],
+        }
+      }
+      if (party?.type === 'walkin') {
+        const w = party.sales
+        return {
+          name: 'walk-in',
+          title: 'Walk-in sales',
+          columns: [
+            { label: 'Date', width: 1.1 },
+            { label: 'Document', width: 1.8 },
+            { label: 'Paid by', width: 1.8 },
+            { label: 'Sold', width: 1, right: true },
+            { label: 'Returned', width: 1, right: true },
+          ],
+          rows: [
+            ...w.lines.map((l) => [
+              l.postingDate, `${l.kind === 'bill' ? 'Bill' : 'Return'} ${l.docNo}`, l.paidBy,
+              l.kind === 'bill' ? rupeeCell(l.amount) : '', l.kind === 'return' ? rupeeCell(l.amount) : '',
+            ]),
+            ['', `Total, ${w.bills} bills`, '', rupeeCell(w.sold), rupeeCell(w.returned)],
+          ],
+        }
+      }
       return {
         name: 'ledger',
         title: 'Ledger',
         columns: [
           { label: 'Date', width: 1.1 },
           { label: 'Document', width: 1.8 },
-          { label: 'Account', width: 1.6 },
+          { label: 'Book', width: 1.6 },
           { label: 'Customer or supplier', width: 1.6 },
           { label: 'Debit', width: 1, right: true },
           { label: 'Credit', width: 1, right: true },
@@ -197,6 +252,7 @@ export function tableFor(tab: Tab, data: Data | null): Table | null {
           ['', 'Total', '', '', rupeeCell(data.ledger.debit), rupeeCell(data.ledger.credit), signedCell(data.ledger.closing)],
         ],
       }
+    }
     case 'books': {
       const line = (section: string) => (a: { name: string; balance: number }) => [section, a.name, rupeeCell(a.balance)]
       return {

@@ -1,10 +1,11 @@
 import {
   Reports as R, listSessions, profitAndLoss, balanceSheet, ledgerChecks, generalLedger,
+  customerAccount, walkInSales,
   type DateRange, type SqlDriver,
 } from '@shopos/core'
-import type { Data } from './tableFor'
+import type { Data, PartyData } from './tableFor'
 import { rupeeCell } from './tableFor'
-import { ledgerFilter, type LedgerView } from './LedgerTable'
+import { WALK_IN, ledgerFilter, type LedgerView } from './LedgerTable'
 
 /**
  * Every report for a range, in one place.
@@ -13,7 +14,7 @@ import { ledgerFilter, type LedgerView } from './LedgerTable'
  * figures in an inbox cannot disagree with the ones on the screen.
  */
 export async function loadReportData(db: SqlDriver, range: DateRange, ledgerView: LedgerView): Promise<Data> {
-  const [summary, days, products, margin, marginRows, tax, tenders, staff, sessions, pl, bs, checks, ledger] = await Promise.all([
+  const [summary, days, products, margin, marginRows, tax, tenders, staff, sessions, pl, bs, checks, ledger, party] = await Promise.all([
     R.salesSummary(db, range),
     R.salesByDay(db, range),
     R.topProducts(db, range, 25),
@@ -28,8 +29,17 @@ export async function loadReportData(db: SqlDriver, range: DateRange, ledgerView
     ledgerChecks(db),
     // The whole shop's books whatever counter is chosen, as on the books tab.
     generalLedger(db, { from: range.from, to: range.to, ...ledgerFilter(ledgerView) }),
+    partyData(db, range, ledgerView),
   ])
-  return { summary, days, products, margin, marginRows, tax, tenders, staff, sessions, pl, bs, checks, ledger }
+  return { summary, days, products, margin, marginRows, tax, tenders, staff, sessions, pl, bs, checks, ledger, party }
+}
+
+/** A customer's statement, or the walk-in bills, when the ledger tab is opened on one. */
+async function partyData(db: SqlDriver, range: DateRange, view: LedgerView): Promise<PartyData | null> {
+  if (view.party === WALK_IN) return { type: 'walkin', sales: await walkInSales(db, range) }
+  const { party } = ledgerFilter(view)
+  if (party?.type !== 'customer') return null
+  return { type: 'customer', name: view.name ?? '', statement: await customerAccount(db, party.id, range) }
 }
 
 /**
