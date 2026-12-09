@@ -35,6 +35,7 @@ vi.mock('@shopos/core', () => ({
   recordAttempt: (...args: unknown[]) => recordAttempt(...(args as [])),
   rememberAddress: (...args: unknown[]) => rememberAddress(...(args as [])),
   SyncHttpError: FakeHttpError,
+  setAppVersion: vi.fn(),
   httpTransport: vi.fn(),
   pruneAcknowledged: vi.fn(async () => undefined),
   serveAs: vi.fn(),
