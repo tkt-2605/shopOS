@@ -122,6 +122,7 @@ pub fn ask_to_show(dir: &Path, wait: Duration) -> bool {
         if std::fs::remove_file(&awake).is_ok() {
             return true;
         }
+        // This copy has no window yet (`lib.rs`, `run`), so nothing waits on it.
         std::thread::sleep(Duration::from_millis(200));
     }
     // Taken back, so a copy that comes round later does not jump forward unasked.

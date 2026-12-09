@@ -50,6 +50,14 @@ pub fn run() {
     let mut context = tauri::generate_context!();
     // A dev till copied into `tills/till-N` runs as that till (`dev_till.rs`); a shop's build is untouched.
     dev_till::apply(&mut context);
+    /* The window is made in `setup`, once this copy knows it is the one that
+       stays (`show_main`). A window made here, before that is known, brings
+       up a browser engine that shares its background process with any copy
+       already running -- and when that copy was stuck, the new one hung with
+       it before it could ask anything (tried 9 Dec, a frozen till 3). */
+    for window in context.config_mut().app.windows.iter_mut() {
+        window.create = false;
+    }
     let updates = updater::configured(&context.config().identifier, &context.config().plugins.0);
 
     let mut builder = tauri::Builder::default()
@@ -353,13 +361,31 @@ fn arm_exit_watchdog() {
 /// message, and `App.tsx` asks `startup_status` first and shows it. The other
 /// state is managed too, because a command that asks for state nobody managed
 /// panics, and the failure screen still calls a few of them.
-/// The window is made hidden (`"visible": false` in every tauri config) and
-/// shown here, once this copy knows it is the one that stays. A second copy
-/// started while one is open -- Windows restoring apps at sign-in, or a double
-/// click -- used to put up an empty window for the few seconds it waited
-/// before handing over to the first, which read as a till that opened twice
-/// and then closed itself.
+/// The window is made and shown here, once this copy knows it is the one that
+/// stays. A second copy started while one is open -- Windows restoring apps at
+/// sign-in, or a double click -- used to put up an empty window for the few
+/// seconds it waited before handing over to the first, which read as a till
+/// that opened twice and then closed itself. Since 9 Dec a second copy makes
+/// no window at all (see `run`), so a stuck first copy cannot hold it up.
 fn show_main(app: &tauri::App) {
+    if app.get_webview_window("main").is_none() {
+        let made = app
+            .config()
+            .app
+            .windows
+            .iter()
+            .find(|w| w.label == "main")
+            .ok_or_else(|| "no main window in the config".to_string())
+            .and_then(|config| {
+                tauri::WebviewWindowBuilder::from_config(app.handle(), config)
+                    .and_then(|b| b.build())
+                    .map_err(|e| e.to_string())
+            });
+        if let Err(e) = made {
+            log::write("error", "startup", &format!("could not make the window: {e}"));
+            return;
+        }
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
     }
