@@ -105,19 +105,40 @@ pub fn run() {
                a staged restore underneath the first. It waits a moment first,
                because a restart overlaps the copy that is exiting. */
             let db_path = dir.join(paths::DB_FILE);
-            match instance::hold(&dir, instance::RESTART_GRACE) {
+            let held = match instance::hold(&dir, instance::RESTART_GRACE) {
+                /* Another copy has this shop open: ask it to come to the front
+                   and leave, rather than put up a second window saying so --
+                   unless it does not answer, which is a copy stuck with no
+                   window, and then the person is asked whether to end it. */
+                Err(message) if message == instance::ALREADY_OPEN => {
+                    log::write("info", "startup", "already open: asking that copy to show its window");
+                    if instance::ask_to_show(&dir, instance::ANSWER_WAIT) {
+                        std::process::exit(0);
+                    }
+                    let Some(pid) = instance::holder(&dir) else {
+                        log::write("warn", "startup", "the copy holding this shop did not answer and names no process; leaving it");
+                        std::process::exit(0);
+                    };
+                    log::write("warn", "startup", &format!("the copy holding this shop (process {pid}) did not answer"));
+                    if !instance::ask_to_end_stuck() {
+                        std::process::exit(0);
+                    }
+                    if let Err(why) = instance::end_stuck(pid) {
+                        log::write("warn", "startup", &format!("could not end the stuck copy: {why}"));
+                        instance::say_end_it_by_hand(&why);
+                        std::process::exit(0);
+                    }
+                    log::write("info", "startup", &format!("ended the stuck copy (process {pid}) at the person's say-so"));
+                    instance::hold(&dir, instance::RESTART_GRACE)
+                }
+                other => other,
+            };
+            match held {
                 Ok(held) => {
                     show_main(app);
                     app.manage(instance::Instance(held));
                     instance::watch(app.handle().clone(), dir.clone());
                     autostart::tidy(app.handle());
-                }
-                /* Another copy has this shop open: ask it to come to the front
-                   and leave, rather than put up a second window saying so. */
-                Err(message) if message == instance::ALREADY_OPEN => {
-                    log::write("info", "startup", "already open: showing the window that is, and closing this copy");
-                    instance::ask_to_show(&dir);
-                    std::process::exit(0);
                 }
                 Err(message) => {
                     log::write("warn", "startup", &message);
@@ -288,13 +309,42 @@ pub fn run() {
         ])
         .build(context)
         .expect("error while building shopos")
-        .run(|app, event| {
+        .run(|app, event| match event {
+            // The last window is closing: from here the process has a few
+            // seconds to finish, and then it goes whatever is holding it.
+            tauri::RunEvent::ExitRequested { .. } => arm_exit_watchdog(),
             // The window closed and the app is stopping as it should.
-            if let tauri::RunEvent::Exit = event {
+            tauri::RunEvent::Exit => {
+                arm_exit_watchdog();
                 tunnel::stop_tunnel(app);
                 faults::end_clean();
             }
+            _ => {}
         });
+}
+
+/// How long a closing ShopOS may take before it is made to go.
+const EXIT_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Makes sure a closed ShopOS ends.
+///
+/// A copy that closed its window but never finished exiting -- a thread that
+/// would not let go, a tunnel that would not stop -- went on holding the shop
+/// with no window. Every start after that asked it to show itself and left,
+/// so the icon did nothing until someone found it in Task Manager (a shop's
+/// machine, 9 Dec). Everything written is already in SQLite's journal, which
+/// a forced end does not damage, so after a grace the process goes regardless.
+fn arm_exit_watchdog() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static ARMED: AtomicBool = AtomicBool::new(false);
+    if ARMED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        std::thread::sleep(EXIT_GRACE);
+        log::write("warn", "exit", "still running after the window closed; ending it");
+        std::process::exit(0);
+    });
 }
 
 /// Starts the window without a database, carrying why.

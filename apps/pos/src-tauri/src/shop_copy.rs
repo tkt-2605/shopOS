@@ -311,7 +311,17 @@ pub(crate) mod tests {
         files.sort();
         for file in files {
             let sql = std::fs::read_to_string(&file).unwrap();
+            /* A migration that rebuilds a parent table runs as `migrate.ts`
+               runs it (its `KEYS_OFF`): keys off, and the rename left to
+               leave other tables' triggers alone. */
+            let rebuilds = sql.starts_with("-- shopos: rebuilds a parent table");
+            if rebuilds {
+                conn.execute_batch("PRAGMA foreign_keys = OFF; PRAGMA legacy_alter_table = ON;").unwrap();
+            }
             conn.execute_batch(&sql).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            if rebuilds {
+                conn.execute_batch("PRAGMA legacy_alter_table = OFF; PRAGMA foreign_keys = ON;").unwrap();
+            }
             let name = file.file_name().unwrap().to_string_lossy().to_string();
             let version: i64 = name[..3].parse().unwrap();
             conn.pragma_update(None, "user_version", version).unwrap();
