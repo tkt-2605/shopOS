@@ -8,6 +8,11 @@ const pen = { name: 'Reynolds pen <blue>', price: rupees(10), mrp: rupees(12), c
 const loose = { name: 'Loose rubber band', price: rupees(5), mrp: null, code: null, copies: 2 }
 
 describe('labels', () => {
+  it('Novajet 65L matches the makers table: top 12, side 5, pitch 40 x 21 mm', () => {
+    const s = LAYOUTS['a4-65-novajet']
+    expect([s.top, s.left, s.label.w + s.gapX, s.label.h + s.gapY, s.cols, s.rows]).toEqual([12, 5, 40, 21, 5, 13])
+  })
+
   it('prints each item as many times as asked, on one A4 sheet when they fit', () => {
     const l = labelsHtml({ items: [pen, loose], layout: 'a4-65' })
     expect(l.count).toBe(5)

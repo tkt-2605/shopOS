@@ -35,7 +35,7 @@ export const LAYOUTS: Record<LabelLayout, Sheet> = {
      Avery's 38.1 × 21.2 drifts 2.6 mm by the last row on it (10 Dec). The
      margins are the sheet's leftover split evenly, which a shop then trues up
      by a millimetre with the test sheet. */
-  'a4-65-novajet': { name: 'A4 sheet, 65 labels (Novajet 65L, 38 × 21 mm)', page: { w: 210, h: 297 }, cols: 5, rows: 13, label: { w: 38, h: 21 }, top: 12, left: 5, gapX: 2.5, gapY: 0 },
+  'a4-65-novajet': { name: 'A4 sheet, 65 labels (Novajet 65L, 38 × 21 mm)', page: { w: 210, h: 297 }, cols: 5, rows: 13, label: { w: 38, h: 21 }, top: 12, left: 5, gapX: 2, gapY: 0 }, // TechNova's table: top 12, side 5, pitch 40 x 21
   'a4-40': { name: 'A4 sheet, 40 labels (48 × 25 mm)', page: { w: 210, h: 297 }, cols: 4, rows: 10, label: { w: 48.5, h: 25.4 }, top: 21.5, left: 8.0, gapX: 0, gapY: 0 },
   'roll-50x25': { name: 'Label printer, 50 × 25 mm', page: { w: 50, h: 25 }, cols: 1, rows: 1, label: { w: 50, h: 25 }, top: 0, left: 0, gapX: 0, gapY: 0 },
   'roll-38x25': { name: 'Label printer, 38 × 25 mm', page: { w: 38, h: 25 }, cols: 1, rows: 1, label: { w: 38, h: 25 }, top: 0, left: 0, gapX: 0, gapY: 0 },
