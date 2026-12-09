@@ -60,7 +60,8 @@ export { exportCatalogue } from '../services/catalogueExport.js'
 export type {
   ImportPlan, PlannedRow, ImportResult, CatalogueImportResult, ImportAction, RowProblem,
 } from '../services/import.js'
-export { labelsHtml, LAYOUTS as LABEL_LAYOUTS } from '../domain/labels.js'
+export { labelsHtml, adjustedSheet, LAYOUTS as LABEL_LAYOUTS } from '../domain/labels.js'
+export type { SheetAdjust } from '../domain/labels.js'
 export type { LabelLayout, LabelItem, Labels } from '../domain/labels.js'
 export { barcodeFor } from '../domain/barcode.js'
 export { setItemUqc } from '../services/itemUqc.js'

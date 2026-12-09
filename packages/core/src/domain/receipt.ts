@@ -37,7 +37,8 @@ export {
   rasterize, rasterCommand, readRaster, rollDots, logoDots, isBlank, toBytes, DOTS_PER_MM, LOGO_DEFAULT_MM, LOGO_MAX_MM,
 } from './receipt/raster.js'
 export type { Raster } from './receipt/raster.js'
-export { WIDTH, forThermal, smallColumns, previewLines, visibleLines, signed } from './receipt/escpos.js'
+export { WIDTH, forThermal, needsDrawing, finishRoll, smallColumns, previewLines, visibleLines, signed } from './receipt/escpos.js'
+export type { DrawRequest, LineDrawer } from './receipt/escpos.js'
 export type { PreviewAlign, PreviewLine } from './receipt/escpos.js'
 export { buildStatement } from './receipt/statement.js'
 export type { StatementLine, StatementDoc } from './receipt/statement.js'

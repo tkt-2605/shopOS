@@ -4,13 +4,13 @@ import type { Block, DocFormat } from '../docFormat.js'
 import { rollColumns, STANDARD_RECEIPT, fillTokens, printsBatchLine } from '../docFormat.js'
 import { formatRate, savingsOf, type ReceiptDoc, type ReceiptItem } from './doc.js'
 import { factsFor, formatDateTime } from '../docText.js'
-import { rasterCommand } from './raster.js'
+import { rasterCommand, rollDots } from './raster.js'
 import { extraBlock } from '../printBlocks.js'
 import { sayer, reword, methodWord, type WordKey } from '../docWords.js'
 import {
   INIT, LF, ALIGN_LEFT, ALIGN_CENTER, BOLD_ON, BOLD_OFF, MODE_NORMAL, MODE_BANNER, MODE_TALL,
-  MODE_SMALL, CUT, WIDTH, feed, forThermal, rule, kv, smallColumns, cut, wrap, formatDate,
-  signed,
+  MODE_SMALL, CUT, WIDTH, feed, finishRoll, rule, kv, smallColumns, cut, wrap, formatDate,
+  signed, type LineDrawer,
 } from './escpos.js'
 
 const SNO = 2
@@ -37,7 +37,7 @@ function itemColumn(width: number): number {
  * Called with no format, this prints exactly what it printed before formats
  * existed. `receiptFormat.test.ts` asserts that byte for byte.
  */
-export function buildReceipt(doc: ReceiptDoc, format: DocFormat = STANDARD_RECEIPT): string {
+export function buildReceipt(doc: ReceiptDoc, format: DocFormat = STANDARD_RECEIPT, draw?: LineDrawer): string {
   const width = rollColumns(format.paper)
   const out: string[] = [INIT]
 
@@ -48,7 +48,8 @@ export function buildReceipt(doc: ReceiptDoc, format: DocFormat = STANDARD_RECEI
   }
 
   out.push(feed(3), CUT)
-  const roll = forThermal(out.join(''))
+  // Lines the printer cannot spell -- Tamil -- go as pictures when the app can draw them.
+  const roll = finishRoll(out.join(''), { columns: width, dots: rollDots(format.paper) }, draw)
   // split/join, not replace: a raster byte that happens to be `$` would be read as a pattern.
   return roll.split(LOGO_MARK).join(doc.logoRaster ? rasterCommand(doc.logoRaster) : '')
 }

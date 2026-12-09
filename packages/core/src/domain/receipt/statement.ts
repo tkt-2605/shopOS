@@ -1,8 +1,9 @@
+import { rollDots } from './raster.js'
 import { format as fmtMoney, type Money } from '../../money.js'
 import type { ReceiptShop } from './doc.js'
 import {
   INIT, LF, ALIGN_LEFT, ALIGN_CENTER, BOLD_ON, BOLD_OFF, MODE_NORMAL, MODE_TALL, MODE_SMALL, CUT,
-  WIDTH, feed, rule, kv, cut, wrap, formatDate,
+  WIDTH, feed, rule, kv, cut, wrap, formatDate, finishRoll, type LineDrawer,
 } from './escpos.js'
 
 export interface StatementLine {
@@ -49,7 +50,7 @@ export interface StatementDoc {
  * balance sits under it — which also lets a long description have the width it
  * needs.
  */
-export function buildStatement(doc: StatementDoc): string {
+export function buildStatement(doc: StatementDoc, draw?: LineDrawer): string {
   const out: string[] = [INIT]
 
   out.push(ALIGN_CENTER, MODE_TALL, cut(doc.shop.name, 21), LF, MODE_NORMAL)
@@ -94,7 +95,9 @@ export function buildStatement(doc: StatementDoc): string {
   out.push(wrap(doc.footer ?? 'Please check and tell us at once if anything here is wrong.'))
   out.push(MODE_NORMAL, ALIGN_LEFT, feed(3), CUT)
 
-  return out.join('')
+  /* Folded for the printer here too: this roll used to go out as it was written,
+     so a rupee sign or a Tamil name printed as bytes of rubbish. */
+  return finishRoll(out.join(''), { columns: WIDTH, dots: rollDots('thermal_80') }, draw)
 }
 
 /** Day and month only: the year is on the header line and the column is narrow. */

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { deviceSetting, setDeviceSetting } from './device'
 import { logoRaster, logoBlockOf } from './logoRaster'
+import { drawLine } from './lineRaster'
 import {
   Receipt, loadShopProfile, loadBillDetail, loadBillLoyalty, loadCustomer, customerAccount, customerStatement, businessDate, formatFor,
   loadTaxScheme, billWording, schemeStatement, rateSummaryOf, batchTextFor, isOn,
@@ -101,7 +102,7 @@ export async function printBill(db: SqlDriver, billId: string): Promise<PrintRes
   const shop = await loadShopProfile(db)
   if (logo && shop.logo) doc.logoRaster = await logoRaster(shop.logo, format.paper, logo.opts?.height)
 
-  return send(Receipt.buildReceipt(doc, format), printerName())
+  return send(Receipt.buildReceipt(doc, format, drawLine), printerName())
 }
 
 /**
@@ -216,7 +217,7 @@ export async function printStatement(
     footer: shop.receiptFooter,
   }
 
-  return send(Receipt.buildStatement(doc), printerName())
+  return send(Receipt.buildStatement(doc, drawLine), printerName())
 }
 
 /**
@@ -249,7 +250,7 @@ export async function printBillsDue(
     billsTotal: due.billsTotal,
     total: due.total,
     footer: shop.receiptFooter,
-  }), printerName())
+  }, drawLine), printerName())
 }
 
 /**

@@ -10,6 +10,7 @@ import { useCore, useUser } from '../core/CoreProvider'
 import { Card, Alert, Field, Empty } from '../ui/components'
 import { useShopChanged } from '../core/useShopChanged'
 import { logoRaster } from '../core/logoRaster'
+import { drawLine } from '../core/lineRaster'
 import { BlockOptions } from './formats/BlockOptions'
 import { TemplateEditor } from './formats/TemplateEditor'
 import { type Draft, KIND_LABELS, PRINTABLE, draftOf, problemText, sampleDoc } from './formats/draft'
@@ -128,7 +129,7 @@ export function Formats() {
     }
 
     return Fmt.isRoll(draft.paper)
-      ? { kind: 'roll' as const, lines: Receipt.previewLines(Receipt.buildReceipt(doc, format)) }
+      ? { kind: 'roll' as const, lines: Receipt.previewLines(Receipt.buildReceipt(doc, format, drawLine)) }
       : { kind: 'sheet' as const, html: buildInvoiceHtml(doc, format, { preview: true }) }
   }, [draft, shop, raster, previewFrom, lastBill, scheme, features.batchExpiry])
 

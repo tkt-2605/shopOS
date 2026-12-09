@@ -1,9 +1,10 @@
+import { rollDots } from './raster.js'
 import { format as fmtMoney, type Money, ZERO, add, sub } from '../../money.js'
 import { addQty, formatQty, QTY_SCALE, type Qty } from '../../quantity.js'
 import type { ReceiptShop } from './doc.js'
 import {
   INIT, LF, ALIGN_LEFT, ALIGN_CENTER, BOLD_ON, BOLD_OFF, MODE_NORMAL, MODE_TALL, MODE_SMALL, CUT,
-  feed, rule, kv, cut, wrap, formatDate,
+  WIDTH, feed, rule, kv, cut, wrap, formatDate, finishRoll, type LineDrawer,
 } from './escpos.js'
 
 /*
@@ -122,7 +123,7 @@ export interface BillsDueDoc {
 }
 
 /** The roll version, for handing across the counter. */
-export function buildBillsDue(doc: BillsDueDoc): string {
+export function buildBillsDue(doc: BillsDueDoc, draw?: LineDrawer): string {
   const out: string[] = [INIT]
 
   out.push(ALIGN_CENTER, MODE_TALL, cut(doc.shop.name, 21), LF, MODE_NORMAL)
@@ -163,5 +164,7 @@ export function buildBillsDue(doc: BillsDueDoc): string {
   if (doc.footer) out.push(wrap(doc.footer))
   out.push(MODE_NORMAL, ALIGN_LEFT, feed(3), CUT)
 
-  return out.join('')
+  /* Folded for the printer here too: this roll used to go out as it was written,
+     so a rupee sign or a Tamil name printed as bytes of rubbish. */
+  return finishRoll(out.join(''), { columns: WIDTH, dots: rollDots('thermal_80') }, draw)
 }

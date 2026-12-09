@@ -13,9 +13,9 @@ import { formatWithSymbol, type Money } from '../money.js'
  * Pure: an HTML document, printed by the app's ordinary print path.
  */
 
-export type LabelLayout = 'a4-65' | 'a4-40' | 'roll-50x25' | 'roll-38x25'
+export type LabelLayout = 'a4-65' | 'a4-65-novajet' | 'a4-40' | 'roll-50x25' | 'roll-38x25'
 
-interface Sheet {
+export interface Sheet {
   name: string
   /** Page size in mm, and how the labels sit on it. */
   page: { w: number; h: number }
@@ -30,7 +30,12 @@ interface Sheet {
 }
 
 export const LAYOUTS: Record<LabelLayout, Sheet> = {
-  'a4-65': { name: 'A4 sheet, 65 labels (38 × 21 mm)', page: { w: 210, h: 297 }, cols: 5, rows: 13, label: { w: 38.1, h: 21.2 }, top: 10.7, left: 4.65, gapX: 2.5, gapY: 0 },
+  'a4-65': { name: 'A4 sheet, 65 labels (38.1 × 21.2 mm, Avery L7651)', page: { w: 210, h: 297 }, cols: 5, rows: 13, label: { w: 38.1, h: 21.2 }, top: 10.7, left: 4.65, gapX: 2.5, gapY: 0 },
+  /* Novajet MPL 65L, sold in India as 38 × 21 mm (some listings say 37.5).
+     Avery's 38.1 × 21.2 drifts 2.6 mm by the last row on it (10 Dec). The
+     margins are the sheet's leftover split evenly, which a shop then trues up
+     by a millimetre with the test sheet. */
+  'a4-65-novajet': { name: 'A4 sheet, 65 labels (Novajet 65L, 38 × 21 mm)', page: { w: 210, h: 297 }, cols: 5, rows: 13, label: { w: 38, h: 21 }, top: 12, left: 5, gapX: 2.5, gapY: 0 },
   'a4-40': { name: 'A4 sheet, 40 labels (48 × 25 mm)', page: { w: 210, h: 297 }, cols: 4, rows: 10, label: { w: 48.5, h: 25.4 }, top: 21.5, left: 8.0, gapX: 0, gapY: 0 },
   'roll-50x25': { name: 'Label printer, 50 × 25 mm', page: { w: 50, h: 25 }, cols: 1, rows: 1, label: { w: 50, h: 25 }, top: 0, left: 0, gapX: 0, gapY: 0 },
   'roll-38x25': { name: 'Label printer, 38 × 25 mm', page: { w: 38, h: 25 }, cols: 1, rows: 1, label: { w: 38, h: 25 }, top: 0, left: 0, gapX: 0, gapY: 0 },
@@ -58,6 +63,31 @@ export interface Labels {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 
+/** The measurements a shop can true up for its own sheet and printer, in mm. */
+export interface SheetAdjust {
+  top?: number
+  left?: number
+  labelW?: number
+  labelH?: number
+  gapX?: number
+  gapY?: number
+}
+
+/** A layout with a shop's own measurements laid over it. Anything not given, or not a sane number, is the layout's. */
+export function adjustedSheet(layout: LabelLayout, adjust: SheetAdjust = {}): Sheet {
+  const base = LAYOUTS[layout]
+  const pick = (v: number | undefined, fallback: number, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback
+  return {
+    ...base,
+    top: pick(adjust.top, base.top, 0, 60),
+    left: pick(adjust.left, base.left, 0, 60),
+    label: { w: pick(adjust.labelW, base.label.w, 5, base.page.w), h: pick(adjust.labelH, base.label.h, 5, base.page.h) },
+    gapX: pick(adjust.gapX, base.gapX, 0, 30),
+    gapY: pick(adjust.gapY, base.gapY, 0, 30),
+  }
+}
+
 /** The bars as SVG, with the quiet zone each side a scanner needs. */
 function bars(modules: string): string {
   const quiet = 10
@@ -77,14 +107,26 @@ function bars(modules: string): string {
  * The page for `items`. `skip` leaves that many labels blank at the start of
  * an A4 sheet, for a sheet already partly used.
  */
-export function labelsHtml(input: { items: readonly LabelItem[]; layout: LabelLayout; skip?: number }): Labels {
-  const sheet = LAYOUTS[input.layout]
+export function labelsHtml(input: {
+  items: readonly LabelItem[]
+  layout: LabelLayout
+  skip?: number
+  /** The shop's own measurements for this sheet. */
+  adjust?: SheetAdjust
+  /** Each label outlined and numbered: a test sheet, printed on plain paper and held against a sticker sheet. */
+  test?: boolean
+}): Labels {
+  const sheet = adjustedSheet(input.layout, input.adjust)
   const perPage = sheet.cols * sheet.rows
   const skip = perPage > 1 ? Math.max(0, Math.min(perPage - 1, Math.floor(input.skip ?? 0))) : 0
   const withoutBars: string[] = []
   const cells: string[] = Array.from({ length: skip }, () => '')
 
-  for (const item of input.items) {
+  if (input.test) {
+    for (let n = 1; n <= perPage; n++) cells.push(`<div class="test">${n}</div>`)
+  }
+
+  for (const item of input.test ? [] : input.items) {
     const drawn = item.code ? barcodeFor(item.code) : null
     if (!drawn) withoutBars.push(item.name)
     const mrp = item.mrp !== null && item.mrp > item.price ? `<span class="mrp">MRP ${esc(formatWithSymbol(item.mrp))}</span>` : ''
@@ -94,7 +136,7 @@ export function labelsHtml(input: { items: readonly LabelItem[]; layout: LabelLa
     for (let n = 0; n < Math.max(0, Math.floor(item.copies)); n++) cells.push(cell)
   }
 
-  const count = cells.length - skip
+  const count = input.test ? 0 : cells.length - skip
   const pages: string[][] = []
   for (let i = 0; i < cells.length; i += perPage) pages.push(cells.slice(i, i + perPage))
 
@@ -114,7 +156,9 @@ body { font-family: Arial, Helvetica, sans-serif; color: #000 }
 .mrp { font-size: 6pt; font-weight: normal; margin-left: 1.5mm; text-decoration: line-through }
 .bars { width: 100%; flex: 1; min-height: 4mm }
 .bars rect { fill: #000 }
-.code { font-size: 6pt; letter-spacing: 0.5pt; line-height: 1 }`
+.code { font-size: 6pt; letter-spacing: 0.5pt; line-height: 1 }${input.test ? `
+.label { outline: 0.2mm solid #000; outline-offset: -0.1mm; justify-content: center }
+.test { font-size: 9pt }` : ''}`
 
   const body = pages.map((page) =>
     `<div class="page">${page.map((c) => `<div class="label">${c}</div>`).join('')}</div>`).join('')

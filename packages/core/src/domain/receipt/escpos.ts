@@ -1,6 +1,6 @@
 import { type Money, format as fmtMoney } from '../../money.js'
 import { rollColumns } from '../docFormat.js'
-import { readRaster, type Raster } from './raster.js'
+import { readRaster, rasterCommand, type Raster } from './raster.js'
 export { formatDate, titleCase } from '../docText.js'
 
 /*
@@ -71,6 +71,118 @@ export function forThermal(text: string): string {
     out += base.charCodeAt(0) < 0x7F && /[A-Za-z]/.test(base) ? base : '?'
   }
   return out
+}
+
+/** Whether the printer would lose any of this: a character `forThermal` turns into `?`. */
+export function needsDrawing(text: string): boolean {
+  for (const ch of text) {
+    if (ch.codePointAt(0)! < 0x7F || FOLD[ch] !== undefined) continue
+    const base = ch.normalize('NFD')[0]!
+    if (!(base.charCodeAt(0) < 0x7F && /[A-Za-z]/.test(base))) return true
+  }
+  return false
+}
+
+/** One line of the roll that the printer's own characters cannot carry, to be drawn instead. */
+export interface DrawRequest {
+  /** The line as written, Tamil and all. */
+  text: string
+  /** How many characters the line was laid out in: the columns of its font on this paper. */
+  columns: number
+  /** How many dots wide the picture is to be: the printable width of the roll. */
+  dots: number
+  align: PreviewAlign
+  bold: boolean
+  banner: boolean
+  tall: boolean
+  small: boolean
+}
+
+/**
+ * Draws a line as dots. The app does this, with a canvas and the system's own
+ * Tamil font; core only says which lines and how they were laid out. Null
+ * means it could not, and the line prints folded, as before.
+ */
+export type LineDrawer = (line: DrawRequest) => Raster | null
+
+const DRAWN = (n: number) => `\x00DRAWN${n}\x00`
+
+/**
+ * The roll as the printer can print it, with every line it cannot spell drawn
+ * as a picture instead.
+ *
+ * A thermal printer has no Tamil: a shop that named its items in Tamil got
+ * `?????` on every bill (10 Dec). Each such line is handed to `draw` with the
+ * columns it was laid out in, so a drawer that puts each word at its column
+ * keeps the prices under their heading. The line's own style codes are kept,
+ * so whatever follows it prints as it did. Every other line is folded by
+ * `forThermal` exactly as before, which is why a roll with no such line comes
+ * out byte for byte the same.
+ */
+export function finishRoll(raw: string, layout: { columns: number; dots: number }, draw?: LineDrawer): string {
+  if (!draw || !needsDrawing(raw)) return forThermal(raw)
+
+  const pictures: Raster[] = []
+  let out = ''
+  let codes = ''
+  let line = ''
+  let text = ''
+  let align: PreviewAlign = 'left'
+  let bold = false, banner = false, tall = false, small = false
+  let started: Omit<DrawRequest, 'text' | 'columns' | 'dots'> | null = null
+
+  const endLine = (withBreak: boolean) => {
+    const style = started ?? { align, bold, banner, tall, small }
+    const picture = needsDrawing(text)
+      ? draw({
+          text,
+          columns: style.small ? smallColumns(layout.columns) : style.banner ? Math.floor(layout.columns / 2) : layout.columns,
+          dots: layout.dots,
+          ...style,
+        })
+      : null
+    if (picture) {
+      // The picture moves the paper on by its own height; the line break would add a blank line.
+      out += codes + DRAWN(pictures.length)
+      pictures.push(picture)
+    } else {
+      out += line + (withBreak ? LF : '')
+    }
+    codes = ''; line = ''; text = ''; started = null
+  }
+
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!
+    if (ch === LF) { endLine(true); continue }
+    if (ch === ESC || ch === GS) {
+      const length = ch === ESC && raw[i + 1] === '@' ? 2 : 3
+      const command = raw.slice(i, i + length)
+      if (ch === ESC) {
+        const code = raw[i + 1]
+        const arg = raw.charCodeAt(i + 2)
+        if (code === 'a') align = arg === 1 ? 'centre' : arg === 2 ? 'right' : 'left'
+        if (code === 'E') bold = arg === 1
+        if (code === '!') {
+          small = (arg & 0x01) !== 0
+          banner = (arg & 0x20) !== 0 && (arg & 0x10) !== 0
+          tall = (arg & 0x10) !== 0 && (arg & 0x20) === 0
+          bold = (arg & 0x08) !== 0
+        }
+      }
+      codes += command
+      line += command
+      i += length - 1
+      continue
+    }
+    if (text === '') started = { align, bold, banner, tall, small }
+    text += ch
+    line += ch
+  }
+  if (line !== '') endLine(false)
+
+  let roll = forThermal(out)
+  pictures.forEach((p, n) => { roll = roll.split(DRAWN(n)).join(rasterCommand(p)) })
+  return roll
 }
 
 export function rule(ch = '-', width = WIDTH): string {
