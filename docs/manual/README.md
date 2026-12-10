@@ -32,7 +32,7 @@ bug: fix it in the same commit as the change that made it wrong.
 5. [Sync](05-sync.md): the main till, the change feed, a round, the merge rule, joining by copy, pairing, testing
 6. [The till app](06-till-app.md): start-up, the database handle, the shell and pages, writing from a screen, printing, testing screens
 7. [The Rust side](07-rust.md): the database and its watchdog, files and identity, backup and restore, printing, what leaves the building, adding a command
-8. The portal and licensing *(to come)*
+8. [The portal and licensing](08-portal-and-licensing.md): plans and tiers, the licence code, the till side, the portal routes, issuing, health reports and the console
 9. Releases and support *(to come)*
 10. Recipes for common changes *(to come)*
 11. The tests *(to come)*
