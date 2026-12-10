@@ -26,6 +26,10 @@ fn main() {
             println!("cargo:rustc-env={key}={value}");
         }
     }
+    // tauri.conf.json takes its version from ../package.json, which Tauri does
+    // not watch: without this a local build keeps the version it first baked
+    // into the exe and the app (a release build starts clean and is not hit).
+    println!("cargo:rerun-if-changed=../package.json");
     if std::path::Path::new(".env").exists() {
         println!("cargo:rerun-if-changed=.env");
     }
