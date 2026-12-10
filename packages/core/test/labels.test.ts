@@ -33,6 +33,20 @@ describe('labels', () => {
     expect(labelsHtml({ items: [{ ...pen, mrp: rupees(10) }], layout: 'roll-50x25' }).html).not.toContain('MRP')
   })
 
+  it('Novajet 40L matches the makers table: top 3, side 4.5, pitch 40.5 x 36.5 mm', () => {
+    const s = LAYOUTS['a4-40-novajet']
+    expect([s.top, s.left, s.label.w + s.gapX, s.label.h + s.gapY, s.cols, s.rows]).toEqual([3, 4.5, 40.5, 36.5, 5, 8])
+    expect(s.top + (s.rows - 1) * (s.label.h + s.gapY) + s.label.h).toBeLessThanOrEqual(s.page.h)
+  })
+
+  it('puts two labels to a page on a two-across roll, side by side', () => {
+    const s = LAYOUTS['roll-47x32-2up']
+    expect(s.left + s.cols * s.label.w + (s.cols - 1) * s.gapX).toBe(s.page.w)
+    const l = labelsHtml({ items: [{ ...pen, copies: 3 }], layout: 'roll-47x32-2up' })
+    expect(l.pages).toBe(2)
+    expect(l.html).toContain('size: 97mm 32mm')
+  })
+
   it('puts one label to a page on a roll, and a sheet’s worth to a page on A4', () => {
     expect(labelsHtml({ items: [pen], layout: 'roll-38x25' }).pages).toBe(3)
     const many = labelsHtml({ items: [{ ...pen, copies: 66 }], layout: 'a4-65' })

@@ -3,7 +3,7 @@ import { formatWithSymbol, type Money } from '../money.js'
 
 /**
  * Price labels with a barcode, as a page to print: an A4 sheet of stickers,
- * or a roll in a label printer, one label to a page.
+ * or a roll in a label printer, one row of labels to a page.
  *
  * The first feature built through the Phase 2 seams (roadmap): it needs no
  * table, no migration and no switch -- every shop can print labels -- and it
@@ -13,7 +13,7 @@ import { formatWithSymbol, type Money } from '../money.js'
  * Pure: an HTML document, printed by the app's ordinary print path.
  */
 
-export type LabelLayout = 'a4-65' | 'a4-65-novajet' | 'a4-40' | 'roll-50x25' | 'roll-38x25'
+export type LabelLayout = 'a4-65' | 'a4-65-novajet' | 'a4-40' | 'a4-40-novajet' | 'roll-50x25' | 'roll-38x25' | 'roll-47x32-2up'
 
 export interface Sheet {
   name: string
@@ -37,8 +37,14 @@ export const LAYOUTS: Record<LabelLayout, Sheet> = {
      by a millimetre with the test sheet. */
   'a4-65-novajet': { name: 'A4 sheet, 65 labels (Novajet 65L, 38 × 21 mm)', page: { w: 210, h: 297 }, cols: 5, rows: 13, label: { w: 38, h: 21 }, top: 12, left: 5, gapX: 2, gapY: 0 }, // TechNova's table: top 12, side 5, pitch 40 x 21
   'a4-40': { name: 'A4 sheet, 40 labels (48 × 25 mm)', page: { w: 210, h: 297 }, cols: 4, rows: 10, label: { w: 48.5, h: 25.4 }, top: 21.5, left: 8.0, gapX: 0, gapY: 0 },
+  // TechNova's table: top 3, side 4.5, pitch 40.5 x 36.5, 5 across, 8 down.
+  'a4-40-novajet': { name: 'A4 sheet, 40 labels (Novajet 40L, 39 × 35 mm)', page: { w: 210, h: 297 }, cols: 5, rows: 8, label: { w: 39, h: 35 }, top: 3, left: 4.5, gapX: 1.5, gapY: 1.5 },
   'roll-50x25': { name: 'Label printer, 50 × 25 mm', page: { w: 50, h: 25 }, cols: 1, rows: 1, label: { w: 50, h: 25 }, top: 0, left: 0, gapX: 0, gapY: 0 },
   'roll-38x25': { name: 'Label printer, 38 × 25 mm', page: { w: 38, h: 25 }, cols: 1, rows: 1, label: { w: 38, h: 25 }, top: 0, left: 0, gapX: 0, gapY: 0 },
+  /* Two across a roll: each page is one row of two. The 3 mm between them is
+     the usual liner; a roll that differs is trued up with the test sheet. Set
+     the printer's paper to 97 x 32 mm. */
+  'roll-47x32-2up': { name: 'Label printer, 2 across, 47 × 32 mm', page: { w: 97, h: 32 }, cols: 2, rows: 1, label: { w: 47, h: 32 }, top: 0, left: 0, gapX: 3, gapY: 0 },
 }
 
 export interface LabelItem {

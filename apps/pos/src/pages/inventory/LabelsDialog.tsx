@@ -49,7 +49,9 @@ export function LabelsDialog({ items, onClose }: { items: readonly ProductListIt
   const [adjust, setAdjust] = useState<SheetAdjust>(() => savedAdjust(savedLayout()))
   const [problem, setProblem] = useState<string | null>(null)
   const sheet = LABEL_LAYOUTS[layout]
-  const onSheet = sheet.cols * sheet.rows > 1
+  // A sheet has rows to skip; a roll, even two across, starts fresh each time.
+  const onSheet = sheet.rows > 1
+  const canLineUp = sheet.cols * sheet.rows > 1
   const trued = adjustedSheet(layout, adjust)
   const shown: Record<keyof SheetAdjust, number> = {
     top: trued.top, left: trued.left, labelW: trued.label.w, labelH: trued.label.h, gapX: trued.gapX, gapY: trued.gapY,
@@ -120,7 +122,7 @@ export function LabelsDialog({ items, onClose }: { items: readonly ProductListIt
         )}
       </div>
 
-      {onSheet && (
+      {canLineUp && (
         <details style={{ marginBottom: 12 }}>
           <summary>Line up with your sheet</summary>
           <p className="note" style={{ margin: '6px 0 8px' }}>
