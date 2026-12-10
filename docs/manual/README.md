@@ -1,0 +1,38 @@
+# The ShopOS developer manual
+
+How ShopOS is put together, and how to change it without breaking a shop.
+
+Written for two readers: the person who built it, a year from now, and the
+first person who joins them. It explains from the ground up but does not
+repeat what the code already says well. When a chapter says *why* something
+is the way it is only briefly, the long argument is in `docs/specs/` and the
+chapter points there.
+
+## Where this sits among the other documents
+
+| Document | What it is for |
+|---|---|
+| `docs/manual/` (this) | How the code works today, and how to work on it |
+| `CLAUDE.md` | The rules in one page, read at the start of every session |
+| `docs/schema.md` | Every table and column, generated from the migrations |
+| `docs/specs/progress.md` | Where the plan has got to, and the findings behind it |
+| `docs/specs/*.md` | One spec per phase or feature: the decisions and arguments |
+| `docs/decisions.md` | Shorter decisions that did not need a spec |
+| `deploy/portal/README.md` | Running the vendor portal |
+
+If this manual and the code disagree, the code is right and the manual is a
+bug: fix it in the same commit as the change that made it wrong.
+
+## Chapters
+
+1. [Orientation](01-orientation.md): what ShopOS is, its parts, how to build, run and test it
+2. The rules: money, quantities, dates, documents, ledgers, permissions, and where each is enforced *(to come)*
+3. Core, area by area *(to come)*
+4. The database and migrations *(to come)*
+5. Sync *(to come)*
+6. The till app *(to come)*
+7. The Rust side *(to come)*
+8. The portal and licensing *(to come)*
+9. Releases and support *(to come)*
+10. Recipes for common changes *(to come)*
+11. The tests *(to come)*
