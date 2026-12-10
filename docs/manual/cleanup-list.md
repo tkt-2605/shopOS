@@ -23,9 +23,15 @@ or migrations, so they wait for the owner's yes.
    `apps/pos/src`. (`tools/synthetic-shop/src/build.ts` uses it for made-up
    data; leave tools out of the scan, or mark that line.)
 
+5. **No test holds "no rounded corners"** in the till. `styles.css` sets
+   `--radius` and `--radius-sm` to 0 and the rules use them, but nothing stops
+   a literal `border-radius: 4px` arriving. Add a scan of
+   `apps/pos/src/ui/styles.css` and inline styles to the app's architecture
+   test.
+
 ## Behaviour (owner)
 
-5. **`parseQty` throws on a very large number** instead of returning `null`
+6. **`parseQty` throws on a very large number** instead of returning `null`
    (`packages/core/src/quantity.ts`). A 13-digit barcode scanned into a
    quantity box gives `RangeError: qty out of safe range`, which is the error
    in KS Supermarket's health report of 10 Dec. The likely fix: return `null`
