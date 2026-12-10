@@ -26,7 +26,7 @@ bug: fix it in the same commit as the change that made it wrong.
 ## Chapters
 
 1. [Orientation](01-orientation.md): what ShopOS is, its parts, how to build, run and test it
-2. The rules: money, quantities, dates, documents, ledgers, permissions, and where each is enforced *(to come)*
+2. [The rules](02-the-rules.md): money, quantities, tax, dates, documents, ledgers, permissions, and where each is enforced
 3. Core, area by area *(to come)*
 4. The database and migrations *(to come)*
 5. Sync *(to come)*
@@ -36,3 +36,6 @@ bug: fix it in the same commit as the change that made it wrong.
 9. Releases and support *(to come)*
 10. Recipes for common changes *(to come)*
 11. The tests *(to come)*
+
+While the manual is being written, [cleanup-list.md](cleanup-list.md) holds
+what reading the code turned up, to be fixed afterwards one change at a time.
