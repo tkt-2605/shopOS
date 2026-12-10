@@ -21,6 +21,14 @@ or migrations, so they wait for the owner's yes.
    Telegram message". Telegram went on 19 Oct; the outbox holds mail and
    invoices (`report_out.rs` still drops old Telegram items, which is right).
 
+3b. **`CLAUDE.md`** says `npm run typecheck` "covers all five"; it runs `tsc`
+   over seven projects (core, the app, virtual-till, synthetic-shop, support,
+   the portal, the storefront). It also says "2,300+ tests"; on 11 Dec there
+   were 3,573.
+3c. **`packages/core/src/services/accounts.ts`** has `addAccount` and
+   `saveAccount` but no screen calls them, so a shop cannot yet add its own
+   bank or expense account. Not a cleanup: a gap to put on the roadmap.
+
 ## Guards worth adding (tests only, no behaviour change)
 
 4. **No test stops `toISOString().slice(0, 10)`** from appearing in source.
@@ -33,6 +41,14 @@ or migrations, so they wait for the owner's yes.
    a literal `border-radius: 4px` arriving. Add a scan of
    `apps/pos/src/ui/styles.css` and inline styles to the app's architecture
    test.
+
+## Tests
+
+7. **A full run failed 11 tests in 8 files once** on 11 Dec and passed
+   completely on the next run. The one trace visible was in
+   `schemaParity.test.ts`, copying `tools/fixtures/real-shop.db` to
+   `real-shop.db.parity.tmp`. Likely two test files touching the same fixture
+   at once on Windows. Find which files, and give each its own copy.
 
 ## Behaviour (owner)
 

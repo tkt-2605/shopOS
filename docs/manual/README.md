@@ -35,7 +35,9 @@ bug: fix it in the same commit as the change that made it wrong.
 8. [The portal and licensing](08-portal-and-licensing.md): plans and tiers, the licence code, the till side, the portal routes, issuing, health reports and the console
 9. [Releases and support](09-releases-and-support.md): cutting a release, choosing shops, widening and halting, the vendor keys, the workbench, repair packs
 10. [Recipes for common changes](10-recipes.md): a column, a table, a kind of document, a permission, a setting, a switch, a report, a receipt, a label layout
-11. The tests *(to come)*
+11. [The tests](11-tests.md): the projects and numbers, helpers and kinds of test, the bench, CI, writing a test, when tests fail
 
-While the manual is being written, [cleanup-list.md](cleanup-list.md) holds
-what reading the code turned up, to be fixed afterwards one change at a time.
+[cleanup-list.md](cleanup-list.md) holds what reading the code for this
+manual turned up: words gone out of date, guards worth adding, and a few
+behaviour changes that wait for the owner. Each is fixed as its own change,
+with the full tests run, and taken off the list when it is done.
