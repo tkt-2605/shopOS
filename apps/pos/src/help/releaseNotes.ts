@@ -17,15 +17,25 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.9.1': {
+    title: 'Two more label sizes, and help from support over AnyDesk',
+    points: [
+      'Coming from 0.8.4 or earlier: update every till the same day, the main till first. Until all of them run 0.9, a till that has updated and one that has not do not sync with each other. Each goes on billing, and they catch up once both are updated. Tills on 0.9.0 keep syncing with this version.',
+      'Labels: Novajet 40L sheets (39 × 35 mm) and a label printer roll two across (47 × 32 mm; set the printer’s paper to 97 × 32 mm). Novajet 65L labels now sit where the maker’s sheet puts them. Print a test sheet first.',
+      'Get help: Download AnyDesk opens its page, four steps say what to press, and Send on WhatsApp sends support your AnyDesk number with your support code.',
+      'Also new in 0.9: Tamil names print on the receipt printer; Cheque and Bank transfer have their own buttons when taking payment; Reports, Ledger picks whose ledger from one list, with Walk-in for bills that name no customer.',
+      'If ShopOS is stuck in the background and will not open, starting it again offers to end the stuck copy.',
+    ],
+  },
   '0.9.0': {
     title: 'Tamil on the receipt printer, cheque and bank transfer at the counter',
     points: [
       'Update every till the same day, the main till first. Until all of them run 0.9.0, a till that has updated and one that has not do not sync with each other. Each goes on billing, and they catch up once both are updated.',
       'Item and customer names in Tamil now print on the receipt printer, on bills and statements, instead of ?????.',
       'Taking payment: Cheque and Bank transfer have their own buttons, and Card/NEFT is now Card. Both count under UPI and bank transfers in the books.',
-      'Price labels with a barcode from the Items page: Novajet 65L and 40L sheets, and a label printer roll two across (47 × 32 mm). “Line up with your sheet” moves the labels to fit your paper: print a test sheet first.',
+      'Price labels with a barcode from the Items page. Novajet 65 sheets have their own choice, and “Line up with your sheet” moves the labels to fit your paper: print a test sheet first.',
       'Reports, Ledger: pick whose ledger from one list. Walk-in shows the bills that name no customer, and a customer shows their statement.',
-      'Get help shows how to download AnyDesk and sends support your AnyDesk number on WhatsApp. If ShopOS is stuck in the background and will not open, starting it again offers to end the stuck copy.',
+      'If ShopOS is stuck in the background and will not open, starting it again offers to end the stuck copy.',
     ],
   },
   '0.8.5': {
