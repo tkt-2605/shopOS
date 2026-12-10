@@ -16,6 +16,11 @@ or migrations, so they wait for the owner's yes.
 3. **`CLAUDE.md`** names `ledger/vouchers.ts`; the file is
    `packages/core/src/services/ledger/vouchers.ts`.
 
+3a. **`apps/pos/src-tauri/src/portal_out.rs`, header** says reports are
+   retried "like mail and Telegram" and that `outbox/` holds "a mail or a
+   Telegram message". Telegram went on 19 Oct; the outbox holds mail and
+   invoices (`report_out.rs` still drops old Telegram items, which is right).
+
 ## Guards worth adding (tests only, no behaviour change)
 
 4. **No test stops `toISOString().slice(0, 10)`** from appearing in source.
