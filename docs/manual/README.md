@@ -27,7 +27,7 @@ bug: fix it in the same commit as the change that made it wrong.
 
 1. [Orientation](01-orientation.md): what ShopOS is, its parts, how to build, run and test it
 2. [The rules](02-the-rules.md): money, quantities, tax, dates, documents, ledgers, permissions, and where each is enforced
-3. Core, area by area *(to come)*
+3. [Core, area by area](03-core.md): how a service is written, then each published area
 4. The database and migrations *(to come)*
 5. Sync *(to come)*
 6. The till app *(to come)*
