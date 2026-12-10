@@ -23,9 +23,9 @@ export const RELEASE_NOTES: Record<string, ReleaseNote> = {
       'Update every till the same day, the main till first. Until all of them run 0.9.0, a till that has updated and one that has not do not sync with each other. Each goes on billing, and they catch up once both are updated.',
       'Item and customer names in Tamil now print on the receipt printer, on bills and statements, instead of ?????.',
       'Taking payment: Cheque and Bank transfer have their own buttons, and Card/NEFT is now Card. Both count under UPI and bank transfers in the books.',
-      'Price labels with a barcode from the Items page. Novajet 65 sheets have their own choice, and “Line up with your sheet” moves the labels to fit your paper: print a test sheet first.',
+      'Price labels with a barcode from the Items page: Novajet 65L and 40L sheets, and a label printer roll two across (47 × 32 mm). “Line up with your sheet” moves the labels to fit your paper: print a test sheet first.',
       'Reports, Ledger: pick whose ledger from one list. Walk-in shows the bills that name no customer, and a customer shows their statement.',
-      'If ShopOS is stuck in the background and will not open, starting it again offers to end the stuck copy.',
+      'Get help shows how to download AnyDesk and sends support your AnyDesk number on WhatsApp. If ShopOS is stuck in the background and will not open, starting it again offers to end the stuck copy.',
     ],
   },
   '0.8.5': {
