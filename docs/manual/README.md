@@ -29,7 +29,7 @@ bug: fix it in the same commit as the change that made it wrong.
 2. [The rules](02-the-rules.md): money, quantities, tax, dates, documents, ledgers, permissions, and where each is enforced
 3. [Core, area by area](03-core.md): how a service is written, then each published area
 4. [The database and migrations](04-database.md): the connection, drivers, typed queries, migrations, additive or breaking, what a synced table carries
-5. Sync *(to come)*
+5. [Sync](05-sync.md): the main till, the change feed, a round, the merge rule, joining by copy, pairing, testing
 6. The till app *(to come)*
 7. The Rust side *(to come)*
 8. The portal and licensing *(to come)*
