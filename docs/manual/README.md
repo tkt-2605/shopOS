@@ -34,7 +34,7 @@ bug: fix it in the same commit as the change that made it wrong.
 7. [The Rust side](07-rust.md): the database and its watchdog, files and identity, backup and restore, printing, what leaves the building, adding a command
 8. [The portal and licensing](08-portal-and-licensing.md): plans and tiers, the licence code, the till side, the portal routes, issuing, health reports and the console
 9. [Releases and support](09-releases-and-support.md): cutting a release, choosing shops, widening and halting, the vendor keys, the workbench, repair packs
-10. Recipes for common changes *(to come)*
+10. [Recipes for common changes](10-recipes.md): a column, a table, a kind of document, a permission, a setting, a switch, a report, a receipt, a label layout
 11. The tests *(to come)*
 
 While the manual is being written, [cleanup-list.md](cleanup-list.md) holds
