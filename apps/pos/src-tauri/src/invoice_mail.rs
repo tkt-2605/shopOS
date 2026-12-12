@@ -99,7 +99,8 @@ fn edge() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-fn render_pdf(app: &tauri::AppHandle, html: &str) -> Result<Vec<u8>, String> {
+/// Also how a statement or report with Tamil in it becomes a PDF (`pdf_html.rs`).
+pub(crate) fn render_pdf(app: &tauri::AppHandle, html: &str) -> Result<Vec<u8>, String> {
     let _one = RENDERING.lock().unwrap_or_else(|e| e.into_inner());
     let edge = edge().ok_or("Microsoft Edge is not on this PC, and it is what turns a bill into a PDF.")?;
     let data = paths::data_dir(app)?;

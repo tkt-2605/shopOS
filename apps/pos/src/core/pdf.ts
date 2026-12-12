@@ -20,8 +20,9 @@ import { NOTHING_DUE, loadBillsDue, type LoadedBillsDue } from './print'
  *
  * One thing to know before reading the output: the PDF fonts are the standard
  * fourteen, which every reader has and none of which carries a rupee glyph. So
- * amounts are written plain and the column heading says what they are. It is
- * also why these cannot yet carry Tamil.
+ * amounts are written plain and the column heading says what they are. A
+ * document with Tamil in it (a customer's or an item's name) is set by Edge
+ * instead, from the same description (`pdf_html.rs`), so it prints as written.
  */
 
 interface PdfColumn {
