@@ -49,7 +49,7 @@ function stepsFor(shop: ShopProgress): Step[] {
     },
     {
       id: 'items', title: 'Add your items', done: shop.items,
-      why: 'One by one, or all at once from a spreadsheet with Import from CSV.',
+      why: 'One by one, or all at once from a spreadsheet with Import from Excel or CSV.',
       go: { label: 'Inventory', page: 'inventory' },
     },
     {

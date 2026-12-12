@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   exportLadders, planLadderImport, applyLadderImport, businessDate, LADDER_COLUMNS, Quantity,
-  type LadderPlan, type LadderProblem, type PlannedLadder, decodeSpreadsheet } from '@shopos/core'
+  type LadderPlan, type LadderProblem, type PlannedLadder, readSpreadsheet } from '@shopos/core'
 import { useCore, useUser } from '../../core/CoreProvider'
 import { saveFile } from '../../core/exportFile'
 import { useConfirm } from '../../ui/useConfirm'
@@ -60,7 +60,7 @@ export function LadderFile({ canWrite, onDone }: { canWrite: boolean; onDone: ()
     setSaid(null)
     setFileName(file.name)
     try {
-      setPlan(await planLadderImport(db, decodeSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
+      setPlan(await planLadderImport(db, await readSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That file could not be read.')
     }
@@ -105,8 +105,8 @@ export function LadderFile({ canWrite, onDone }: { canWrite: boolean; onDone: ()
     <>
       {confirmUi}
       <button className="btn" onClick={() => void download()}>Export to CSV</button>
-      {canWrite && <button className="btn" onClick={() => picker.current?.click()}>Import from CSV</button>}
-      <input ref={picker} type="file" accept=".csv,text/csv" style={{ display: 'none' }}
+      {canWrite && <button className="btn" onClick={() => picker.current?.click()}>Import from Excel or CSV</button>}
+      <input ref={picker} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style={{ display: 'none' }}
         onChange={(e) => { void chosen(e.target.files?.[0]); e.target.value = '' }} />
 
       {(said !== null || (problem !== null && plan === null)) && (

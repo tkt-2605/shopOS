@@ -41,3 +41,4 @@ export type { SchemaDescription, TableShape, ColumnShape } from '../db/describe.
 export { renderSchemaDoc } from '../db/schemaDoc.js'
 export { parseCsv, parseCsvRecords, toCsv, normaliseHeader } from '../domain/csv.js'
 export { plainText, decodeSpreadsheet } from '../domain/plainText.js'
+export { readSpreadsheet, readXlsx } from '../domain/xlsx.js'
