@@ -17,6 +17,17 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.9.2': {
+    title: 'Import straight from Excel, with Tamil names kept',
+    points: [
+      'Coming from 0.8.4 or earlier: update every till the same day, the main till first. Until all of them run 0.9, a till that has updated and one that has not do not sync with each other. Each goes on billing, and they catch up once both are updated. Tills on 0.9.0 keep syncing with this version.',
+      'Import from Excel or CSV: pick your Excel file (.xlsx) itself for items, customers, suppliers and special prices. Tamil names come in as written. A CSV that Excel has already turned into "????" is refused, with what to do instead.',
+      'Save as PDF on a statement or a report now shows Tamil names, not question marks.',
+      'Labels: Novajet 40L sheets (39 × 35 mm) and a label printer roll two across (47 × 32 mm; set the printer’s paper to 97 × 32 mm). Novajet 65L labels now sit where the maker’s sheet puts them. Print a test sheet first.',
+      'Get help: Download AnyDesk opens its page, four steps say what to press, and Send on WhatsApp sends support your AnyDesk number with your support code.',
+      'Also new in 0.9: Tamil names print on the receipt printer; Cheque and Bank transfer have their own buttons when taking payment; if ShopOS is stuck in the background, starting it again offers to end the stuck copy.',
+    ],
+  },
   '0.9.1': {
     title: 'Two more label sizes, and help from support over AnyDesk',
     points: [
