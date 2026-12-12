@@ -44,8 +44,11 @@
 //!     printout. With HTML the preview *is* the printout.
 //!
 //! So this file keeps exactly the two documents it was written for: the ones
-//! that are saved silently to a file, where there is no dialog to open and no
-//! Indian-language text to set. It stays deliberately small.
+//! that are saved silently to a file, where there is no dialog to open. It
+//! stays deliberately small. A statement or report that does hold Tamil (a
+//! customer's or an item's name) is not written here at all: `exports.rs`
+//! sends it to `pdf_html.rs`, which has Edge set it, rather than this writing
+//! "????".
 
 use std::io::Write as _;
 

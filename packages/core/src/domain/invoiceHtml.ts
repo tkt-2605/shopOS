@@ -403,7 +403,7 @@ function styles(pageSize: string, preview: boolean): string {
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font: 11pt/1.45 'Segoe UI', system-ui, sans-serif;
+      font: 11pt/1.45 'Segoe UI', 'Nirmala UI', system-ui, sans-serif;
       color: #111;
       background: ${preview ? '#fff' : 'transparent'};
     }

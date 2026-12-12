@@ -22,6 +22,7 @@ mod secret;
 mod portal_out;
 mod ports;
 mod pdf;
+mod pdf_html;
 mod printing;
 mod report_out;
 mod restore;

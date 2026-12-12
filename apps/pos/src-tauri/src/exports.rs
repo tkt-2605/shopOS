@@ -131,7 +131,14 @@ pub fn export_pdf(
     doc: crate::pdf::PdfDoc,
 ) -> Result<String, String> {
     let name = safe_name(&filename, &["pdf"])?;
-    write(&app, &name, &crate::pdf::render(&doc))
+    // Tamil (or any text the PDF standard fonts lack) is set by Edge, as the
+    // emailed invoice is; everything else exactly as before.
+    let bytes = if crate::pdf_html::needs_html(&doc) {
+        crate::invoice_mail::render_pdf(&app, &crate::pdf_html::html(&doc))?
+    } else {
+        crate::pdf::render(&doc)
+    };
+    write(&app, &name, &bytes)
 }
 
 #[cfg(test)]

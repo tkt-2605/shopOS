@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   businessDate, planSupplierImport, applySupplierImport, exportSuppliers, type SupplierPlan,
-  type SupplierRowProblem, decodeSpreadsheet } from '@shopos/core'
+  type SupplierRowProblem, readSpreadsheet } from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
 import { saveFile } from '../core/exportFile'
 import { Modal, Alert, Empty } from './components'
@@ -46,7 +46,7 @@ export function SupplierFile({ onDone }: { onDone: () => void | Promise<void> })
     setSaid(null)
     setFileName(file.name)
     try {
-      setPlan(await planSupplierImport(db, decodeSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
+      setPlan(await planSupplierImport(db, await readSpreadsheet(new Uint8Array(await file.arrayBuffer()))))
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'That file could not be read.')
     }
@@ -78,9 +78,9 @@ export function SupplierFile({ onDone }: { onDone: () => void | Promise<void> })
   return (
     <>
       <button className="btn" onClick={() => void download()}>Export to CSV</button>
-      <button className="btn" onClick={() => picker.current?.click()}>Import from CSV</button>
+      <button className="btn" onClick={() => picker.current?.click()}>Import from Excel or CSV</button>
       <input
-        ref={picker} type="file" accept=".csv,text/csv" style={{ display: 'none' }}
+        ref={picker} type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style={{ display: 'none' }}
         onChange={(e) => { void chosen(e.target.files?.[0]); e.target.value = '' }}
       />
 

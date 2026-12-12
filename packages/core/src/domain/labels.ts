@@ -150,7 +150,7 @@ export function labelsHtml(input: {
   const css = `
 @page { size: ${mm(sheet.page.w)} ${mm(sheet.page.h)}; margin: 0 }
 * { box-sizing: border-box; margin: 0; padding: 0 }
-body { font-family: Arial, Helvetica, sans-serif; color: #000 }
+body { font-family: Arial, Helvetica, 'Nirmala UI', sans-serif; color: #000 }
 .page { width: ${mm(sheet.page.w)}; height: ${mm(sheet.page.h)}; padding: ${mm(sheet.top)} 0 0 ${mm(sheet.left)};
   display: grid; grid-template-columns: repeat(${sheet.cols}, ${mm(sheet.label.w)}); grid-auto-rows: ${mm(sheet.label.h)};
   column-gap: ${mm(sheet.gapX)}; row-gap: ${mm(sheet.gapY)}; page-break-after: always; overflow: hidden }
