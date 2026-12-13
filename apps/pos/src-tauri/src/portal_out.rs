@@ -1,13 +1,13 @@
 //! The health report to the vendor's portal, from every shop.
 //!
-//! The same report the vendor's bot carries, as JSON and without the logs:
+//! The same report the shop mails to the vendor, as JSON and without the logs:
 //! the checks, the app's own findings and `faults.json` -- the figures the
 //! portal's alert rules read (`apps/portal/src/health`). Nothing in it names a
 //! customer, an amount or a credential; `health.rs` holds it to that.
 //!
-//! Queued in a folder of its own and retried, like mail and Telegram
-//! (`report_out.rs`), because the shop's line is poor. Its own folder because
-//! everything in `outbox/` is read as a mail or a Telegram message.
+//! Queued in a folder of its own and retried, like the mail (`report_out.rs`),
+//! because the shop's line is poor. Its own folder because everything in
+//! `outbox/` is read as a message to mail.
 //!
 //! ## The key
 //!
