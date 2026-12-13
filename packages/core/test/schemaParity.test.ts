@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { getTableConfig, type SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { is } from 'drizzle-orm'
 import { SQLiteTable as TableClass } from 'drizzle-orm/sqlite-core'
@@ -224,12 +227,16 @@ describe('every foreign key the database enforces', () => {
  * migration from nothing, and a shop's is built by replaying the later ones
  * onto whatever the earlier ones actually left behind.
  */
-const FIXTURE = 'tools/fixtures/real-shop.db'
+const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools', 'fixtures', 'real-shop.db')
 
 describe.runIf(existsSync(FIXTURE))('a real shop migrated to head', () => {
   it('has the columns schema.ts declares', async () => {
-    const { copyFileSync, rmSync } = await import('node:fs')
-    const copy = `${FIXTURE}.parity.tmp`
+    /* A folder of its own, as every other test of the fixture has. This copy
+       used to sit beside the fixture under one fixed name, so a run cut off
+       part-way left a `-wal` that the next run's fresh copy then replayed,
+       and it was the one trace seen when a full run failed once on 11 Dec. */
+    const dir = mkdtempSync(join(tmpdir(), 'shopos-parity-'))
+    const copy = join(dir, 'shop.db')
     copyFileSync(FIXTURE, copy)
     const shop = openDatabase(copy)
     try {
@@ -253,9 +260,7 @@ describe.runIf(existsSync(FIXTURE))('a real shop migrated to head', () => {
       expect(wrong).toEqual([])
     } finally {
       await shop.close()
-      for (const suffix of ['', '-wal', '-shm']) {
-        if (existsSync(copy + suffix)) rmSync(copy + suffix)
-      }
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 })
