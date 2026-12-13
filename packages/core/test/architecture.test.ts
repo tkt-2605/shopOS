@@ -250,3 +250,46 @@ describe('the scanner itself', () => {
     expect(specifiers(source)).toEqual([])
   })
 })
+
+/**
+ * A business day comes from `businessDate()` (`dates.ts`), never from the UTC
+ * string: `toISOString().slice(0, 10)` files a 00:30 IST bill against
+ * yesterday. Held over the core and the till's own code, every spelling of it.
+ * The portal's `istDay` shifts to IST first and is outside this scan; the
+ * synthetic shop's made-up dates are tools, not a shop's day.
+ */
+const UTC_DAY = /toISOString\(\)\s*\.\s*(?:slice|substring|substr)\(\s*0\s*,\s*10\s*\)|toISOString\(\)\s*\.\s*split\(\s*['"]T['"]\s*\)|toJSON\(\)\s*\.\s*slice\(\s*0\s*,\s*10\s*\)/
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return sourceFiles(path)
+    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : []
+  })
+}
+
+describe('business days', () => {
+  it('are never cut from the UTC string, in the core or the till', () => {
+    const roots = [SRC, join(SRC, '..', '..', '..', 'apps', 'pos', 'src')]
+    const found: string[] = []
+    for (const root of roots) {
+      for (const file of sourceFiles(root)) {
+        withoutComments(readFileSync(file, 'utf8')).split('\n').forEach((line, i) => {
+          if (UTC_DAY.test(line)) found.push(`${relative(join(SRC, '..', '..', '..'), file)}:${i + 1}`)
+        })
+      }
+    }
+    expect(found, 'use businessDate() from dates.ts').toEqual([])
+  })
+
+  it('catches each way of writing it, and not a comment about it', () => {
+    for (const bad of [
+      'const d = new Date().toISOString().slice(0, 10)',
+      'x.toISOString().substring(0,10)',
+      "x.toISOString().split('T')[0]",
+      'x.toJSON().slice(0, 10)',
+    ]) expect(UTC_DAY.test(withoutComments(bad)), bad).toBe(true)
+    expect(UTC_DAY.test(withoutComments('// never toISOString().slice(0, 10)'))).toBe(false)
+    expect(UTC_DAY.test('x.toISOString()')).toBe(false)
+  })
+})
