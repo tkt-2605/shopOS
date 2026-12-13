@@ -106,14 +106,13 @@ Anything shown to the customer or printed on the bill uses the sale unit.
 | `toUnits`, `formatQty` | For display: `formatQty(15000)` is `"1.5"` |
 | `hasAtLeast(onHand, wanted)` | The stock check. Exact, because both are integers |
 
-### A known sharp edge
+### Numbers too big to hold
 
-`parseQty` reads the text through `Number()` and `fromUnits`, so a very large
-number does not come back as `null`: it reaches `qty()` and throws
-`RangeError: qty out of safe range`. A 13-digit barcode scanned into a
-quantity box is enough (13 digits times 10,000 is past the safe range). This
-is on the cleanup list as a behaviour change for the owner to approve, not
-something to fix in passing.
+`parseQty` returns `null` when the quantity is too large to hold as a safe
+integer once scaled. A 13-digit barcode scanned into a quantity box is the
+usual case: 13 digits times 10,000 is past the safe range. Until 14 Dec it
+threw `RangeError: qty out of safe range`, which KS hit on 10 Dec. The
+fix is commit 214b79f, and `parseQty.test.ts` holds it.
 
 ### Tests
 

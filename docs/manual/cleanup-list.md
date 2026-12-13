@@ -17,6 +17,7 @@ or migrations, so they wait for the owner's yes.
 | 4 | Guard: no business day cut from the UTC string, in core or the till | 1bdd43f |
 | 5 | Guard: the till stays square (the cropper's storefront preview excepted) | 522c8e4 |
 | 7 | `schemaParity` copies the fixture into its own temp folder | c7dd55a |
+| 6 | `parseQty` returns `null` for a number too big to hold, not a `RangeError` (owner said yes, 14 Dec; on phase-2-foundations) | 214b79f |
 
 Item 7's cause was not reproduced: four full runs since have all passed.
 The fixed-name copy was the one trace seen and a real hazard, so it is
@@ -31,13 +32,3 @@ Telegram reports went on 19 Oct.
 3c. **`packages/core/src/services/accounts.ts`** has `addAccount` and
    `saveAccount` but no screen calls them, so a shop cannot yet add its own
    bank or expense account. Not a cleanup: a gap to put on the roadmap.
-
-## Behaviour (owner)
-
-6. **`parseQty` throws on a very large number** instead of returning `null`
-   (`packages/core/src/quantity.ts`). A 13-digit barcode scanned into a
-   quantity box gives `RangeError: qty out of safe range`, which is the error
-   in KS Supermarket's health report of 10 Dec. The likely fix: return `null`
-   when the scaled value is not a safe integer, as `parseMoney` already does,
-   and read the digits rather than going through a float. Confirm first by
-   finding which screen KS hit it on.
