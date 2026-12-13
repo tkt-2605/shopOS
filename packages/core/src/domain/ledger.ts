@@ -3,12 +3,14 @@ import type { Money } from '../money.js'
 /**
  * The chart of accounts, and the one rule every posting obeys.
  *
- * In code rather than in a table. A shop this size does not design its own
- * chart, and a table would be one more thing two tills could disagree about.
- * Each account has a stable key -- what `gl_entries.account` holds -- and its
- * kind, which decides which side its balance normally sits on and where it
- * appears in the statements. Adding an account is adding a line here; renaming
- * one is changing its `name`, never its key.
+ * The accounts themselves are rows in `accounts` (migration 089), so a shop
+ * can have a bank account or an expense head of its own. `ACCOUNTS` below is
+ * the built-in ones: the accounts the ledger builders post to, written as rows
+ * by 089 with the key as the id (`built_in = 1`) and the same on every till.
+ * Each has a stable key -- what `gl_entries.account` holds -- and its kind,
+ * which decides which side its balance normally sits on and where it appears
+ * in the statements. A new built-in account is a line here and a row in a
+ * migration; renaming one is changing its `name`, never its key.
  *
  * What the cash account is, honestly: the money taken through the drawer, net
  * of refunds, payouts and counting differences. The float a shop starts a
