@@ -22,16 +22,15 @@ Item 7's cause was not reproduced: four full runs since have all passed.
 The fixed-name copy was the one trace seen and a real hazard, so it is
 fixed; if a full run fails again, keep its whole output.
 
+Checked and left alone: the portal's Telegram code (`health/digest.ts`,
+`runDigest.ts`, the OTP channel) is live, not a leftover. Only the till's
+Telegram reports went on 19 Oct.
+
 ## Still open
 
 3c. **`packages/core/src/services/accounts.ts`** has `addAccount` and
    `saveAccount` but no screen calls them, so a shop cannot yet add its own
    bank or expense account. Not a cleanup: a gap to put on the roadmap.
-
-8. **`apps/portal/src/health/digest.ts`** still caps the digest at
-   `TELEGRAM_MAX` and its comments speak of Telegram, though the digest has
-   gone by mail since 19 Oct. Rename the limit and check whether mail needs
-   a cap at all. Portal code: changes the digest only if the cap changes.
 
 ## Behaviour (owner)
 

@@ -155,7 +155,9 @@ rule can be changed and re-run over reports already received. Severity is
 how soon someone should look: very little is P1, because a shop that cannot
 bill on one counter still bills on another; the books and the database
 itself are. The morning digest (`health/digest.ts`, 08:00 IST) lists P1 and
-P2 only.
+P2 only, and is sent to the vendor by Telegram (`health/runDigest.ts`). That
+is the portal's own bot; the till's Telegram reports are the ones that went
+on 19 Oct, replaced by mail.
 
 `/console` lets in the phone numbers in `SHOPOS_VENDOR_PHONES`. It shows the
 fleet, each shop's reports, which shops are frozen on a release
