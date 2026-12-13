@@ -25,7 +25,11 @@ export function parseQty(input: string): Qty | null {
   const cleaned = input.replace(/[,\s]/g, '')
   if (cleaned === '' || !/^-?\d*\.?\d*$/.test(cleaned)) return null
   const n = Number(cleaned)
-  return Number.isFinite(n) ? fromUnits(n) : null
+  if (!Number.isFinite(n)) return null
+  // A 13-digit barcode scanned into a quantity box is typing, not a quantity:
+  // too big to hold is "not a number", never a RangeError at the counter.
+  const scaled = Math.round(n * QTY_SCALE)
+  return Number.isSafeInteger(scaled) ? qty(scaled) : null
 }
 
 export function toUnits(q: Qty): number {
