@@ -36,7 +36,8 @@ ERPNext is the reference model, not the foundation. Built solo. This is product 
 - Documents follow ERPNext's docstatus: 0 draft, 1 submitted, 2 cancelled. Submitted is immutable.
 - Ledgers are append-only; caches are materialized and have drift detectors.
   Every submitted document posts balanced `gl_entries` in its own transaction
-  (`services/ledger.ts`); a new document type needs a builder in `ledger/vouchers.ts`.
+  (`services/ledger.ts`); a new document type needs a builder registered with `voucherKind`
+  (`services/ledger/kinds.ts`; the existing seven are at the foot of `services/ledger/vouchers.ts`).
 - Services check permissions themselves (`requirePermission`), against `ENFORCED`.
 - Books closed through a date (`services/books.ts`) bind cancellations and anything
   backdated, never today's bill.
@@ -50,7 +51,8 @@ ERPNext is the reference model, not the foundation. Built solo. This is product 
 ## Working agreements
 
 - `npm test` from the root runs every project -- core, the app, the portal and
-  both benches (2,300+ tests). Types: `npm run typecheck`, which covers all five.
+  both benches (3,500+ tests). Types: `npm run typecheck`, which covers all seven
+  projects (core, the app, virtual-till, synthetic-shop, support, the portal, the storefront).
 - A licence never stops *the shop* billing: one counter always bills, with the
   whole shop's books. It gates what the vendor sells and never anything a shop
   needs to take money, and that list is asserted in a test. Plans (decided 27
