@@ -281,3 +281,53 @@ function driverCallsByType(): string[] {
   }
   return found
 }
+
+/**
+ * No rounded corners anywhere in the till, inputs included (CLAUDE.md). The
+ * one exception is the storefront's own look: the photo cropper shows the
+ * square as a customer will see it on the shop's site, and the storefront is
+ * rounded by the owner's choice of 27 Oct.
+ */
+const ROUNDED_ALLOWED = new Set(['ui/CropPhoto.tsx'])
+const SQUARE = /^(0|0px|var\(--radius(-sm)?\))$/
+
+/** Every radius set in this text that is not square, as `line: value`. */
+function roundedIn(code: string): string[] {
+  const found: string[] = []
+  code.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/(?:border(?:-(?:top|bottom)-(?:left|right))?-radius|--radius(?:-sm)?)\s*:\s*([^;}"'`]+)/g)) {
+      const value = m[1]!.trim()
+      const square = m[0].startsWith('--') ? /^(0|0px)$/.test(value) : SQUARE.test(value)
+      if (!square) found.push(`${i + 1}: ${m[0].trim()}`)
+    }
+    for (const m of line.matchAll(/\bborder(?:Top|Bottom)?(?:Left|Right)?Radius\s*:\s*([^,}\n]+)/g)) {
+      if (!/^\s*(0|'0'|"0"|'0px'|"0px")\s*$/.test(m[1]!)) found.push(`${i + 1}: ${m[0].trim()}`)
+    }
+  })
+  return found
+}
+
+describe('the till is square', () => {
+  it('sets no rounded corner in its stylesheet', () => {
+    const css = withoutComments(readFileSync(join(SRC, 'ui', 'styles.css'), 'utf8'))
+    expect(css).toMatch(/--radius:\s*0;/)
+    expect(roundedIn(css).map((f) => `ui/styles.css:${f}`)).toEqual([])
+  })
+
+  it('sets no rounded corner inline or in a page it prints', () => {
+    const found = files
+      .filter((f) => !ROUNDED_ALLOWED.has(name(f)))
+      .flatMap((f) => roundedIn(withoutComments(readFileSync(f, 'utf8'))).map((r) => `${name(f)}:${r}`))
+    expect(found).toEqual([])
+  })
+
+  it('catches a rounded corner however it is written, and lets a square one by', () => {
+    expect(roundedIn('.x { border-radius: 4px; }')).toHaveLength(1)
+    expect(roundedIn('.x { border-top-left-radius: 50%; }')).toHaveLength(1)
+    expect(roundedIn(':root { --radius: 6px; }')).toHaveLength(1)
+    expect(roundedIn("<div style={{ borderRadius: 8 }} />")).toHaveLength(1)
+    expect(roundedIn("const s = { borderTopLeftRadius: '2px' }")).toHaveLength(1)
+    expect(roundedIn('.x { border-radius: var(--radius-sm); } .y { border-radius: 0 }')).toEqual([])
+    expect(roundedIn("<div style={{ borderRadius: 0 }} />")).toEqual([])
+  })
+})
