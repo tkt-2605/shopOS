@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { buildCatalog, orderLabel, proposeChanges, type CatalogItem, type ShopWebOrder } from '@shopos/core/web'
+import { productIdsForBarcode } from '@shopos/core'
 import { useCore, useUser } from '../core/CoreProvider'
+import { useCodeIds } from './useCodeIds'
 import { Alert, Field, Modal, Rupees } from './components'
 
 /*
@@ -66,14 +68,28 @@ export function SendBackChanged({ order, onCancel, onSent, onError }: {
 
   useEffect(() => { void buildCatalog(db).then((c) => setCatalog(c.items)).catch(() => undefined) }, [db])
 
+  /* A pack scanned here finds its item by any of its codes, as at the counter. */
+  const codeIds = useCodeIds(db, search)
+
   const found = useMemo(() => {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean)
     if (words.length === 0) return []
     return catalog.filter((i) => {
+      if (codeIds.has(i.id)) return true
       const text = `${i.name} ${i.brand ?? ''}`.toLowerCase()
       return words.every((w) => text.includes(w))
     }).slice(0, 8)
-  }, [catalog, search])
+  }, [catalog, search, codeIds])
+
+  /** Enter, which a scanner sends after the code: the one item it means goes on the order. */
+  async function enter() {
+    const code = search.trim()
+    if (code === '') return
+    const ids = new Set(await productIdsForBarcode(db, code).catch(() => [] as string[]))
+    const byCode = catalog.filter((i) => ids.has(i.id))
+    const hits = byCode.length > 0 ? byCode : found
+    if (hits.length === 1) add(hits[0]!)
+  }
 
   const changed = rows.some((r) => r.was === null || r.qty !== r.was) || rows.length !== order.lines.length
   const kept = rows.filter((r) => r.qty > 0)
@@ -157,7 +173,8 @@ export function SendBackChanged({ order, onCancel, onSent, onError }: {
           </tbody>
         </table>
         <Field label="Add an item instead" hint="Anything the storefront lists.">
-          <input value={search} placeholder="Search by name or brand" onChange={(e) => setSearch(e.target.value)} />
+          <input value={search} placeholder="Search by name or brand, or scan it" onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void enter() } }} />
         </Field>
         {found.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

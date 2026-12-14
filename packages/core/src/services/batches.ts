@@ -5,8 +5,8 @@ import { newId } from '../ids.js'
 import { type Qty, qty, negQty, subQty, formatQty } from '../quantity.js'
 import { addDays } from '../dates.js'
 import {
-  allocate, batchIdFor, fefo, formatExpiry, normalizeBatchNo, priceBatchNo, priceChoices, unbatchedOf, BATCH_NO_MAX,
-  EXPIRY_SOON_DAYS, type Allocation, type BatchStock, type PriceChoice,
+  allocateAtPrice, batchIdFor, fefo, formatExpiry, normalizeBatchNo, priceBatchNo, priceChoices, unbatchedOf, BATCH_NO_MAX,
+  EXPIRY_SOON_DAYS, type PricedAllocation, type PriceChoice, type ShelfPrice,
 } from '../domain/batches.js'
 import type { Money } from '../money.js'
 import { currentStock } from './stock.js'
@@ -84,7 +84,7 @@ export async function productsWithBatches(db: SqlDriver, productIds: readonly st
   return new Set(rows.map((r) => r.productId))
 }
 
-export interface SalePlan extends Allocation {
+export interface SalePlan extends PricedAllocation {
   /** The batches the plan was made from, so a screen can name them. */
   pool: BatchRow[]
 }
@@ -102,10 +102,17 @@ export async function planSale(
 ): Promise<SalePlan> {
   const pool = await batchesOf(db, productId)
   const unbatched = unbatchedOf(await currentStock(db, productId), pool)
-  // The same preference `issueForSale` applies, so the line shows what the bill will do.
-  const priced = pool.some((b) => b.mrp !== null || b.rate !== null)
-  const prefer = priced && !opts.pick ? { prefer: (b: BatchStock) => !hasOwnPrice(pool, b.batchId) } : {}
-  return { ...allocate(pool, unbatched, required, { ...opts, ...prefer }), pool }
+  // The same rule `issueForSale` applies, so the line shows what the bill will do.
+  return { ...allocateAtPrice(pool, unbatched, await itemPrice(db, productId), required, opts), pool }
+}
+
+/** The item's own price, which a batch without one of its own sells at. */
+export async function itemPrice(db: SqlDriver, productId: string): Promise<ShelfPrice> {
+  const [item] = await q(db)
+    .select({ mrp: schema.products.mrp, rate: schema.products.baseRate })
+    .from(schema.products)
+    .where(eq(schema.products.id, productId))
+  return item ?? { mrp: null, rate: 0 as Money }
 }
 
 /**
@@ -246,73 +253,6 @@ async function post(tx: SqlDriver, m: Movement): Promise<void> {
 /** Stock moved in or out of a named batch on a stock entry line. */
 export async function moveBatch(tx: SqlDriver, m: Movement): Promise<void> {
   await post(tx, m)
-}
-
-export interface SaleLine {
-  lineId: string
-  productId: string
-  /** Base units. */
-  qty: Qty
-  pick?: string | null
-}
-
-/**
- * Takes a bill's lines out of their batches. Must run before the bill's own
- * stock movements, because stock no batch accounts for is read off the shelf
- * as it stood.
- *
- * Only products that have ever had a batch are looked at, so a shop that has
- * never used batches pays one indexed query per bill and nothing more.
- */
-export async function issueForSale(
-  tx: SqlDriver,
-  input: {
-    voucherType: string
-    voucherId: string
-    postingDate: string
-    userId: string | null
-    lines: readonly SaleLine[]
-  },
-): Promise<void> {
-  const batched = await productsWithBatches(tx, input.lines.map((l) => l.productId))
-  if (batched.size === 0) return
-
-  // Held in memory across lines, so two lines of one product do not both take the same pack.
-  const pools = new Map<string, { pool: BatchRow[]; unbatched: Qty }>()
-
-  for (const line of input.lines) {
-    if (!batched.has(line.productId)) continue
-    let held = pools.get(line.productId)
-    if (!held) {
-      const pool = await batchesOf(tx, line.productId)
-      held = { pool, unbatched: unbatchedOf(await currentStock(tx, line.productId), pool) }
-      pools.set(line.productId, held)
-    }
-
-    /* A line with no batch of its own was priced from the item, so it sells
-       stock at the item's price first -- not a newer batch at another MRP. */
-    const priced = held.pool.some((b) => b.mrp !== null || b.rate !== null)
-    const plan = allocate(held.pool, held.unbatched, line.qty, {
-      today: input.postingDate,
-      pick: line.pick ?? null,
-      ...(priced && !line.pick ? { prefer: (b: BatchStock) => !hasOwnPrice(held!.pool, b.batchId) } : {}),
-    })
-    for (const take of plan.takes) {
-      await post(tx, {
-        batchId: take.batchId,
-        productId: line.productId,
-        qtyChange: negQty(take.qty),
-        voucherType: input.voucherType,
-        voucherId: input.voucherId,
-        voucherLineId: line.lineId,
-        postingDate: input.postingDate,
-        userId: input.userId,
-      })
-      const batch = held.pool.find((b) => b.batchId === take.batchId)!
-      batch.balance = subQty(batch.balance, take.qty)
-    }
-    held.unbatched = qty(Math.max(0, held.unbatched - plan.unbatched))
-  }
 }
 
 /**
@@ -541,11 +481,6 @@ export async function incomingPrice(
   const rate = saleRate ?? (mrp !== null && item.rate > mrp ? mrp : null)
   const differs = (mrp !== null && mrp !== item.mrp) || (rate !== null && rate !== item.rate)
   return differs ? { mrp, rate, batchNo: priceBatchNo(mrp, rate) } : null
-}
-
-function hasOwnPrice(pool: readonly BatchRow[], batchId: string): boolean {
-  const batch = pool.find((b) => b.batchId === batchId)
-  return batch !== undefined && (batch.mrp !== null || batch.rate !== null)
 }
 
 /**

@@ -20,5 +20,5 @@ export const batchSlot: LineSlot = {
 /** The line in base units, as the batches hold it. */
 function baseQtyOf(line: CartLine): Quantity.Qty {
   const factor = line.units.find((u) => u.saleUnit === line.saleUnit)?.baseUnits ?? Quantity.fromUnits(1)
-  return Quantity.toBaseUnits(Quantity.fromUnits(line.qty), factor)
+  return Quantity.toBaseUnits(Quantity.fromTypedUnits(line.qty), factor)
 }

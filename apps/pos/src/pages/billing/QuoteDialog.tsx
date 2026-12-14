@@ -70,7 +70,7 @@ export function QuoteDialog({ lines, customer, total, onPickCustomer, onClear, o
         lines: lines.map((l) => ({
           productId: l.product.id,
           saleUnit: l.saleUnit,
-          qty: Quantity.fromUnits(l.qty),
+          qty: Quantity.fromTypedUnits(l.qty),
           rateOverride: l.rate as Money.Money,
           rateIncludesTax: l.includesTax !== false,
         })),

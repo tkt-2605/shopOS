@@ -1,5 +1,5 @@
 import {
-  Money, Quantity, Tax, Batches, batchesOf, costHint, loadDocument, productsByIds, receivedCost, periodClosedMessage,
+  Money, Quantity, Tax, Batches, batchesOf, costHint, loadDocument, productsByIds, receivedCost, periodClosedMessage, shelfPricesFor,
   type ProductListItem, type ReceiveResult, type ReceivedLine, type SqlDriver,
 } from '@shopos/core'
 import { belowCostMessage } from '../../ui/belowCost'
@@ -13,13 +13,14 @@ import { ownPrice, type Line } from './cells'
 
 /** A line for an item, filled in as Stock In always fills one. */
 export async function blankLine(db: SqlDriver, product: ProductListItem, batched: boolean): Promise<Line> {
-  const [held, hint] = await Promise.all([
+  const [held, hint, prices] = await Promise.all([
     batched ? batchesOf(db, product.id, { inStockOnly: true }) : Promise.resolve([]),
     // The last price paid, or the item's cost price: typed in for the person, who can change it.
     costHint(db, product.id),
+    shelfPricesFor(db, product.id),
   ])
   return {
-    key: `${product.id}-${Date.now()}-${Math.random()}`, product, qty: '1', held,
+    key: `${product.id}-${Date.now()}-${Math.random()}`, product, qty: '1', held, prices,
     cost: hint ? Money.format(hint.unitCost) : '', costSide: 'before', hint, costFilled: hint !== null,
     batchNo: '', expiry: '',
     mrp: product.mrp !== null ? Money.format(product.mrp) : '',
@@ -80,7 +81,7 @@ export function receivedLines(
     const cost = Money.parseMoney(costText(l))
     return {
       ...(l.orderLine ? { itemId: l.orderLine.id } : { productId: l.product.id }),
-      qty: Quantity.fromUnits(Number(l.qty) || 0),
+      qty: Quantity.fromTypedUnits(Number(l.qty) || 0),
       ...(cost !== null ? { unitCost: cost } : l.orderLine ? {} : { unitCost: 0 as Money.Money }),
       ...(batched && l.batchNo.trim() !== '' ? { batchNo: l.batchNo, expiryDate: expiries[i] ?? null } : {}),
       ...ownPrice(l),

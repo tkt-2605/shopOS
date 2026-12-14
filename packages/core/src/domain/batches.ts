@@ -314,6 +314,85 @@ export function priceChoices(
     (a.mrp ?? a.rate) - (b.mrp ?? b.rate) || a.rate - b.rate)
 }
 
+/** A price an item is on the shelf at: the MRP printed on the pack and the rate it sells for. */
+export interface ShelfPrice {
+  mrp: Money | null
+  /** Per base unit, tax inside. */
+  rate: Money
+}
+
+/** A batch's price: its own where it has one (070), the item's where it does not. */
+export function priceOfBatch(batch: PricedBatch, item: ShelfPrice): ShelfPrice {
+  return { mrp: batch.mrp ?? item.mrp, rate: batch.rate ?? item.rate }
+}
+
+export function samePrice(a: ShelfPrice, b: ShelfPrice): boolean {
+  return a.mrp === b.mrp && a.rate === b.rate
+}
+
+/**
+ * The stock a line wants beyond what its own price holds, when another price
+ * has some: the line has to be split before it can be sold.
+ */
+export interface PriceSplit {
+  /** What the shelf holds at the line's price. */
+  available: Qty
+  /** The other prices with stock, cheapest MRP first, as `priceChoices` gives them. */
+  others: PriceChoice[]
+}
+
+export interface PricedAllocation extends Allocation {
+  /** The part of `unbatched` that is stock on the shelf without a batch; the rest of it is sold short. */
+  fromUnbatched: Qty
+  /** Null when the line's own price covers it, or when no other price has stock to split onto. */
+  split: PriceSplit | null
+}
+
+/**
+ * A sale line taken only out of stock at the line's own price.
+ *
+ * A line is priced once -- from the batch the cashier picked, or from the item
+ * -- and every pack it takes is sold at that price. So it never reaches into a
+ * batch whose packs print another MRP: on till 1 on 14 Dec, 188 Ball Pens at
+ * ₹10 took the 138 at ₹10 and then the 50 printed ₹12, at ₹10. When the line
+ * wants more than its price holds and another price has stock, the answer says
+ * so (`split`), and the bill refuses until the line is split; with nothing at
+ * any other price, the rest is sold short as any line beyond the shelf is.
+ *
+ * For an item whose batches carry no price of their own this is `allocate`
+ * unchanged: every batch is at the item's price.
+ */
+export function allocateAtPrice(
+  pool: readonly PricedBatch[],
+  unbatchedOnHand: Qty,
+  item: ShelfPrice,
+  required: Qty,
+  opts: { today: string; pick?: string | null },
+): PricedAllocation {
+  const picked = opts.pick && opts.pick !== UNBATCHED_PICK ? pool.find((b) => b.batchId === opts.pick) : undefined
+  const linePrice = picked ? priceOfBatch(picked, item) : item
+  const atPrice = pool.filter((b) => samePrice(priceOfBatch(b, item), linePrice))
+  const unbatchedAtPrice = samePrice(item, linePrice) ? unbatchedOnHand : QTY_ZERO
+  /* A line priced from the item would rather sell the packs with no price of
+     their own first, and a batch that happens to print the same MRP after. */
+  const ownPriced = (b: PricedBatch) => b.mrp !== null || b.rate !== null
+  const plan = allocate(atPrice, unbatchedAtPrice, required, {
+    today: opts.today,
+    pick: opts.pick ?? null,
+    ...(!picked && atPrice.some(ownPriced) ? { prefer: (b: BatchStock) => !ownPriced(b as PricedBatch) } : {}),
+  })
+
+  const fromUnbatched = (plan.unbatched < unbatchedAtPrice ? plan.unbatched : unbatchedAtPrice) as Qty
+  const available = addQty(unbatchedAtPrice, ...atPrice.filter((b) => b.balance > 0).map((b) => b.balance))
+  if (required <= available) return { ...plan, fromUnbatched, split: null }
+  const others = priceChoices(
+    pool.filter((b) => !atPrice.includes(b)),
+    samePrice(item, linePrice) ? QTY_ZERO : unbatchedOnHand,
+    item,
+  )
+  return { ...plan, fromUnbatched, split: others.length > 0 ? { available, others } : null }
+}
+
 /**
  * The batch number new stock is received under when it was given a price and
  * no number -- most shops never type one. Derived from the price, so the same

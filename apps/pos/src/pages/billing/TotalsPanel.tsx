@@ -9,7 +9,7 @@ import { Field, Alert, Rupees } from '../../ui/components'
  * and the button that takes the money.
  */
 export function TotalsPanel({
-  cart, totals, blocked, needsRecipient, loyaltyMonth, empty, unfinished, repricing = false, onPickCustomer, onDiscount,
+  cart, totals, blocked, needsRecipient, loyaltyMonth, empty, unfinished, repricing = false, unsplit = false, onPickCustomer, onDiscount,
   onDiscountPercent, underCost = [], onPay, quote,
 }: {
   cart: Cart
@@ -23,6 +23,8 @@ export function TotalsPanel({
   unfinished: boolean
   /** A line's rate is being worked out again for its new unit or quantity. */
   repricing?: boolean
+  /** A line wants more than its own price holds: it is split before it is paid for (`usePriceSplits`). */
+  unsplit?: boolean
   onPickCustomer: () => void
   onDiscount: (typed: string) => void
   /** Whether the discount box takes rupees or a percentage. */
@@ -140,9 +142,9 @@ export function TotalsPanel({
         </button>
       )}
       {quote?.dialog}
-      <button className="pay-btn" disabled={empty || unfinished || repricing} onClick={onPay}>
+      <button className="pay-btn" disabled={empty || unfinished || repricing || unsplit} onClick={onPay}>
         <span className="k">F12</span>
-        <span>{unfinished ? 'A line has no quantity' : repricing ? 'Pricing…' : 'Take payment'}</span>
+        <span>{unfinished ? 'A line has no quantity' : repricing ? 'Pricing…' : unsplit ? 'Split a line by price first' : 'Take payment'}</span>
       </button>
     </div>
   )

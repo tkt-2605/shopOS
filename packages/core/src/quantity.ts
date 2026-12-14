@@ -32,6 +32,38 @@ export function parseQty(input: string): Qty | null {
   return Number.isSafeInteger(scaled) ? qty(scaled) : null
 }
 
+/**
+ * The most anyone types for one line: 99,999 of the unit, either way. Past it
+ * the digits are a barcode scanned into a quantity box -- a cashier clicks a
+ * line's quantity and then scans the next packet -- not a count. Seen at KS on
+ * 13-14 Dec: the line took the barcode as its quantity and the bill screen
+ * fell over.
+ */
+export const MOST_TYPED_UNITS = 99_999
+
+/**
+ * Whether text typed into a quantity box is a number past `MOST_TYPED_UNITS`.
+ * Text that is not a number yet ("", "-", ".") is not: the screen reads it as 0
+ * while it is being typed.
+ */
+export function pastTypedLimit(input: string): boolean {
+  const cleaned = input.replace(/[,\s]/g, '')
+  if (!/^-?\d*\.?\d*$/.test(cleaned)) return false
+  const n = Number(cleaned)
+  if (Number.isNaN(n)) return false
+  return !(Math.abs(n) <= MOST_TYPED_UNITS)
+}
+
+/**
+ * `fromUnits` for a figure a person typed: one past `MOST_TYPED_UNITS`, or not
+ * a number at all, is no quantity (zero) rather than a RangeError in the middle
+ * of drawing a screen. The services refuse a zero line where it matters, with a
+ * message, at Save or Pay.
+ */
+export function fromTypedUnits(units: number): Qty {
+  return Number.isFinite(units) && Math.abs(units) <= MOST_TYPED_UNITS ? fromUnits(units) : QTY_ZERO
+}
+
 export function toUnits(q: Qty): number {
   return q / QTY_SCALE
 }

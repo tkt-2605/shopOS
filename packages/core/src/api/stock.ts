@@ -23,6 +23,12 @@ export {
   batchesOf, planSale, expiringBatches, batchesOnVoucher, productsWithBatches, batchTextFor, priceChoicesFor,
 } from '../services/batches.js'
 export type { BatchRow, SalePlan, ExpiringBatch, LineBatch } from '../services/batches.js'
+export { priceSplitsOf, shelfPricesOf } from '../services/batchSale.js'
+export { shelfPricesFor, movePrice, setPriceRate, priceMoves } from '../services/shelfPrices.js'
+export type {
+  PriceOnShelf, PriceTarget, PriceMove, MovePriceResult, SetPriceRateResult,
+} from '../services/shelfPrices.js'
+export type { SaleLine } from '../services/batchSale.js'
 export { productValuation } from '../services/stock.js'
 export * as Valuation from '../domain/valuation.js'
 export { reorderList, bySupplier } from '../repos/reorder.js'

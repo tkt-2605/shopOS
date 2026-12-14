@@ -1,7 +1,8 @@
 import type { SqlDriver } from '../../db/driver.js'
 import { type Qty, negQty } from '../../quantity.js'
 import { checkAvailability, postMovement, type StockShortfall } from '../stock.js'
-import { issueForSale } from '../batches.js'
+import { issueForSale, priceSplitsOf, type SaleLine } from '../batchSale.js'
+import type { PriceSplit } from '../../domain/batches.js'
 
 /*
  * What a bill does to the shelf: which lines it cannot cover, and taking the
@@ -16,6 +17,37 @@ export interface BillStockLine {
   baseQty: Qty
   /** The batch the line was priced from (070), sold out of first. */
   batchId?: string | null
+}
+
+/** The bill's lines as the batches see them: each with the batch it was priced from. */
+function saleLinesOf(
+  lines: readonly BillStockLine[],
+  batchPicks: Readonly<Record<number, string>> | undefined,
+): SaleLine[] {
+  return lines.map((l) => ({
+    lineId: l.id, productId: l.productId, qty: l.baseQty, pick: batchPicks?.[l.idx] ?? l.batchId ?? null,
+  }))
+}
+
+/** A line that wants more than its own price holds while another price has stock. */
+export interface BillPriceSplit extends PriceSplit {
+  idx: number
+  productName: string
+  wanted: Qty
+}
+
+/** The lines that must be split by price before the bill can go. See `allocateAtPrice`. */
+export async function priceSplitsFor(
+  db: SqlDriver,
+  lines: readonly BillStockLine[],
+  batchPicks: Readonly<Record<number, string>> | undefined,
+  today: string,
+): Promise<BillPriceSplit[]> {
+  const splits = await priceSplitsOf(db, saleLinesOf(lines, batchPicks), today)
+  return lines.flatMap((l) => {
+    const split = splits.get(l.id)
+    return split ? [{ idx: l.idx, productName: l.productName, wanted: l.baseQty, ...split }] : []
+  })
 }
 
 /** The lines the shelf cannot cover. Asked before the money is taken. */
@@ -46,9 +78,7 @@ export async function takeOffShelf(
     voucherId: input.billId,
     postingDate: input.postingDate,
     userId: input.actorId,
-    lines: input.lines.map((l) => ({
-      lineId: l.id, productId: l.productId, qty: l.baseQty, pick: input.batchPicks?.[l.idx] ?? l.batchId ?? null,
-    })),
+    lines: saleLinesOf(input.lines, input.batchPicks),
   })
 
   for (const line of input.lines) {

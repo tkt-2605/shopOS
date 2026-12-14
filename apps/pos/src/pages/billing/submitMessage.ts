@@ -14,6 +14,14 @@ export function submitMessage(result: Extract<SubmitBillResult, { ok: false }>):
         ? `Not enough stock: ${first.productName} has ${Quantity.formatQty(first.available)}, needs ${Quantity.formatQty(first.required)}.${how}`
         : `Not enough stock.${how}`
     }
+    case 'PRICE_SPLIT': {
+      // The line names the split and carries the button; this is for a bill that got here anyway.
+      const first = result.splits[0]
+      return first
+        ? `${first.productName}: only ${Quantity.formatQty(first.available)} are at this line’s price, and the rest of the `
+          + `${Quantity.formatQty(first.wanted)} are at another. Press “Split by price” on the line.`
+        : 'A line is at more than one price on the shelf. Press “Split by price” on the line.'
+    }
     case 'CREDIT_LIMIT_EXCEEDED':
       if (result.limit === 0) return 'This customer is not given credit. Take the full amount, or give them a credit limit under Customers.'
       /* Checked against what this till knows. Two tills apart can each give

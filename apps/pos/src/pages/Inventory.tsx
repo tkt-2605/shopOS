@@ -21,6 +21,7 @@ import { ItemPage, type ItemTab } from './inventory/ItemPage'
 import { NewItem } from './inventory/NewItem'
 import { familyRows } from './inventory/familyRows'
 import { LabelsDialog } from './inventory/LabelsDialog'
+import { useShelfPrices, ShelfMrps, ShelfSplit, rowShelfPrices, RowMrps, RowSplit } from './inventory/ShelfPrices'
 
 /**
  * Every item, and the way into each one.
@@ -60,6 +61,8 @@ export default function Inventory() {
   const canDelete = Permissions.can(user.permissions, 'product', 'delete')
   const ticking = selecting
   const costs = useCostHints(db, rows)
+  /* Items on the shelf at more than one price: every MRP, and how many at each. */
+  const shelfPrices = useShelfPrices(db, rows)
   const [costMode, setCostMode] = useGstMode(COST_ENTRY) // the item page's and Stock In's switch
 
   const refresh = useCallback(async () => {
@@ -348,6 +351,7 @@ export default function Inventory() {
               const isFamily = family !== undefined || variants.length > 0
               const shown = open.has(p.id) || (marked.size > 0)
               const onHand = (p.qtyOnHand + (family?.qty ?? 0)) as Quantity.Qty
+              const atPrices = rowShelfPrices(shelfPrices, p, variants)
               const toggle = () => setOpen((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n })
               return [
                 <tr key={p.id} className={`opens${isFamily ? ' family-row' : ''}`} tabIndex={0} {...opener(() => void openItem(p), () => void tickWithVariants([p.id], !chosen.has(p.id)))}>
@@ -379,11 +383,12 @@ export default function Inventory() {
                   )}
                   <td className="num">{p.hsnCode ?? <Missing />}</td>
                   <td className="r num">{Tax.bpToPercent(p.taxRateBp)}%</td>
-                  <td className="r">{p.mrp !== null ? <Rupees value={p.mrp} /> : <Missing />}</td>
+                  <td className="r">{atPrices.length > 0 ? <RowMrps mrp={p.mrp} found={atPrices} /> : p.mrp !== null ? <Rupees value={p.mrp} /> : <Missing />}</td>
                   <td className="r" title={costs.has(p.id) ? costNote(costs.get(p.id)!) : 'No cost known yet'}>{costs.has(p.id) ? <Rupees value={costOn(costs.get(p.id)!.unitCost, p.taxRateBp, p.cessRateBp, costMode)} /> : <Missing />}</td>
                   <td className="r"><Rupees value={p.baseRate} /></td>
                   <td className="r num" style={{ color: onHand <= 0 ? 'var(--danger)' : undefined }}>
                     {Quantity.formatQty(onHand)} {p.baseUnit}
+                    <RowSplit found={atPrices} />
                   </td>
                 </tr>,
                 ...(shown ? variants.map((v) => (
@@ -397,11 +402,13 @@ export default function Inventory() {
                     </td>
                     <td className="num">{v.barcode ?? <Missing />}</td>
                     {features.tieredPricing && <td />}
-                    <td /><td /><td />
+                    <td /><td />
+                    <td className="r">{shelfPrices.has(v.id) && <ShelfMrps choices={shelfPrices.get(v.id)!} />}</td>
                     <td />
                     <td className="r">{v.baseRate === p.baseRate ? <span className="src">same</span> : <Rupees value={v.baseRate} />}</td>
                     <td className="r num" style={{ color: v.qtyOnHand <= 0 ? 'var(--danger)' : undefined }}>
                       {Quantity.formatQty(v.qtyOnHand)} {v.baseUnit}
+                      {shelfPrices.has(v.id) && <ShelfSplit choices={shelfPrices.get(v.id)!} />}
                     </td>
                   </tr>
                 )) : []),

@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { LineSlot, LineSlotContext } from './slots/types'
 import { batchSlot } from './slots/batch'
 import { shortSlot } from './slots/short'
+import { priceSplitSlot } from './slots/priceSplit'
 
 /**
  * What a feature shows under a line of the bill on screen, in one list.
@@ -17,7 +18,7 @@ import { shortSlot } from './slots/short'
 export type { LineSlot, LineSlotContext }
 
 /** In the order they stand under the line's name. */
-export const LINE_SLOTS: readonly LineSlot[] = [batchSlot, shortSlot]
+export const LINE_SLOTS: readonly LineSlot[] = [batchSlot, priceSplitSlot, shortSlot]
 
 export function LineSlots(ctx: LineSlotContext) {
   return <>{LINE_SLOTS.filter((s) => s.shows(ctx)).map((s) => <Fragment key={s.key}>{s.render(ctx)}</Fragment>)}</>

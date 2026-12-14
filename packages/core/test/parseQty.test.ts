@@ -1,5 +1,30 @@
 import { describe, expect, it } from 'vitest'
-import { parseQty, formatQty, QTY_SCALE } from '../src/quantity.js'
+import {
+  parseQty, formatQty, QTY_SCALE, QTY_ZERO, MOST_TYPED_UNITS, pastTypedLimit, fromTypedUnits,
+} from '../src/quantity.js'
+
+describe('a quantity typed into a box', () => {
+  it('anything a person counts is under the limit', () => {
+    for (const t of ['', '-', '.', '1.', '0.3', '12', '-5', '99999', '1,000']) expect(pastTypedLimit(t)).toBe(false)
+  })
+
+  it('a barcode is past it, at any length a scanner has typed so far', () => {
+    expect(pastTypedLimit('100000')).toBe(true)
+    expect(pastTypedLimit('8901234567890')).toBe(true)
+    expect(pastTypedLimit('890123450002800000')).toBe(true)
+    expect(pastTypedLimit('-100000')).toBe(true)
+    expect(pastTypedLimit('9'.repeat(400))).toBe(true)
+  })
+
+  it('fromTypedUnits never throws: past the limit is no quantity', () => {
+    expect(fromTypedUnits(2)).toBe(2 * QTY_SCALE)
+    expect(fromTypedUnits(0.25)).toBe(2500)
+    expect(fromTypedUnits(MOST_TYPED_UNITS)).toBe(MOST_TYPED_UNITS * QTY_SCALE)
+    expect(fromTypedUnits(89012345000280)).toBe(QTY_ZERO)
+    expect(fromTypedUnits(1e400)).toBe(QTY_ZERO)
+    expect(fromTypedUnits(Number.NaN)).toBe(QTY_ZERO)
+  })
+})
 
 describe('parseQty', () => {
   it('reads ordinary quantities', () => {

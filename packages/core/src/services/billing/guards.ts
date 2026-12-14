@@ -8,7 +8,7 @@ import { getSetting } from '../settings.js'
 import { billingCustomer } from './load.js'
 import { loadOpenBills } from '../payments/outstanding.js'
 import { RULE_46F_THRESHOLD, type SubmitBillResult } from './types.js'
-import { shortfallsOf, type BillStockLine } from './stock.js'
+import { priceSplitsFor, shortfallsOf, type BillStockLine } from './stock.js'
 import type { StockShortfall } from '../stock.js'
 import type { Qty } from '../../quantity.js'
 import { soldPerBase } from '../../domain/costFloor.js'
@@ -90,6 +90,25 @@ export async function shelfFor(
     return { refusal: { ok: false, code: 'INSUFFICIENT_STOCK', shortfalls }, shortfalls }
   }
   return { refusal: null, shortfalls }
+}
+
+/**
+ * Whether a line would sell packs printed at one price for another (070).
+ *
+ * A line is priced once; the packs it takes must be the ones at that price. A
+ * line that wants more than its price holds while another price has stock is
+ * refused until the counter splits it -- 138 at ₹10 and 50 at ₹12, not 188 at
+ * ₹10 (till 1, 14 Dec). Under every stock policy: this is about the price,
+ * not the shelf running out.
+ */
+export async function refusedOnPriceSplit(
+  db: SqlDriver,
+  lines: readonly BillStockLine[],
+  batchPicks: Readonly<Record<number, string>> | undefined,
+  today: string,
+): Promise<Refusal | null> {
+  const splits = await priceSplitsFor(db, lines, batchPicks, today)
+  return splits.length > 0 ? { ok: false, code: 'PRICE_SPLIT', splits } : null
 }
 
 /**

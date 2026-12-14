@@ -18,6 +18,7 @@ import { useSearch, productMatches } from '../ui/useSearch'
 import { useConfirm } from '../ui/useConfirm'
 import { retryBelowCost } from '../ui/belowCost'
 import { shortOf, picksOf } from './billing/cart'
+import { usePriceSplits } from './billing/usePriceSplits'
 import { submitMessage, unsavedMessage } from './billing/submitMessage'
 import { restoreHold, restoreHoldMessage } from '../core/restoreHold'
 import { TabStrip } from './billing/TabStrip'
@@ -83,6 +84,11 @@ export default function Billing() {
   /* A line whose unit, quantity or customer changed and whose rate has not
      caught up yet. Not paid for until it has. */
   const repricing = useRepricing(db, active, tabs.patch)
+
+  /* Lines wanting more than their own price holds while another price has
+     stock (070). Split before Pay; `submitBill` refuses them as they stand. */
+  const { splits, splitLine } = usePriceSplits(db, active.lines, tabs.patch)
+  const unsplit = splits.size > 0
 
   /* Lines being sold off a shelf that does not have them. See `shortOf`. */
   const short = useMemo(() => shortOf(active.lines), [active.lines])
@@ -272,6 +278,10 @@ export default function Billing() {
   const pay = useCallback(async (tenders: TenderLine[]) => {
     if (active.lines.length === 0 || submitting.current) return
     if (repricing) return
+    if (unsplit) {
+      tabs.patch((cart) => ({ ...cart, error: 'A line wants more than its price has on the shelf: press “Split by price” on it.' }))
+      return
+    }
     submitting.current = true
     setBusy(true)
     const fail = (error: string) => tabs.patch((cart) => ({ ...cart, error }))
@@ -336,11 +346,11 @@ export default function Billing() {
     tabs.released()
     setTerm('')
     focusScan()
-  }, [db, user.id, active.lines, tabs, totals.grandTotal, due, redeemPoints, focusScan, repricing, ask])
+  }, [db, user.id, active.lines, tabs, totals.grandTotal, due, redeemPoints, focusScan, repricing, unsplit, ask])
 
   // The counter should not need the mouse: see `useBillingKeys` for the whole flow.
   useBillingKeys({
-    pay: () => { if (!empty && !unfinished && !repricing && !done) setPaying(true) },
+    pay: () => { if (!empty && !unfinished && !repricing && !unsplit && !done) setPaying(true) },
     pickCustomer: () => { if (!done) setPickingCustomer(true) },
     newTab: () => tabs.open(),
     closeTab: () => void closeTab(active),
@@ -403,8 +413,10 @@ export default function Billing() {
           lines={active.lines}
           totals={totals}
           short={short}
+          splits={splits}
           canOverridePrice={canOverridePrice}
           onEdit={editLine}
+          onSplit={splitLine}
           onRate={setRate}
           onRemove={(key) => tabs.patch((cart) => ({
             ...cart, lines: cart.lines.filter((l) => l.key !== key),
@@ -421,6 +433,7 @@ export default function Billing() {
         empty={empty}
         unfinished={unfinished}
         repricing={repricing}
+        unsplit={unsplit}
         onPickCustomer={() => setPickingCustomer(true)}
         onDiscount={(discount) => tabs.patch((cart) => ({ ...cart, discount }))}
         onDiscountPercent={(discountPercent) => tabs.patch((cart) => ({ ...cart, discountPercent }))}

@@ -1,24 +1,29 @@
-import { Money, Pricing, type Totals } from '@shopos/core'
+import { Money, Pricing, type Batches, type Totals } from '@shopos/core'
 import { useCore } from '../../core/CoreProvider'
 import type { CartLine } from '../../core/useBillTabs'
 import { Empty, Rupees } from '../../ui/components'
 import { aboveMrp, mrpOf, type ShortLine } from './cart'
 import { LineSlots } from './lineSlots'
+import { useQtyGuard } from '../../ui/qtyBox'
 
 /**
  * The lines of the bill on screen: unit, quantity and rate editable in place,
  * and a line the shelf cannot cover said on the line itself.
  */
-export function CartTable({ lines, totals, short, canOverridePrice, onEdit, onRate, onRemove }: {
+export function CartTable({ lines, totals, short, splits, canOverridePrice, onEdit, onSplit, onRate, onRemove }: {
   lines: CartLine[]
   totals: Totals.ComputedTotals
   short: Map<string, ShortLine>
+  /** Lines to split by price before Pay (`usePriceSplits`). */
+  splits?: ReadonlyMap<string, Batches.PriceSplit>
   canOverridePrice: boolean
   onEdit: (key: string, change: (line: CartLine) => CartLine) => void
+  onSplit?: (key: string) => void
   onRate: (key: string, value: string) => void
   onRemove: (key: string) => void
 }) {
   const { stockPolicy, features } = useCore()
+  const qtyGuard = useQtyGuard()
   return (
       <div className="cart">
         <table>
@@ -46,7 +51,8 @@ export function CartTable({ lines, totals, short, canOverridePrice, onEdit, onRa
                     )}
                   </div>
                   <div className="src">{Pricing.describeSource(line.source)}</div>
-                  <LineSlots line={line} features={features} stockPolicy={stockPolicy} short={short} onEdit={onEdit} />
+                  <LineSlots line={line} features={features} stockPolicy={stockPolicy} short={short} onEdit={onEdit}
+                    {...(splits ? { splits } : {})} {...(onSplit ? { onSplit } : {})} />
                 </td>
                 <td>
                   <select
@@ -67,7 +73,12 @@ export function CartTable({ lines, totals, short, canOverridePrice, onEdit, onRa
                     className="qty-input num"
                     type="number" min="0" step="any"
                     value={line.qty}
-                    onChange={(e) => onEdit(line.key, (l) => ({ ...l, qty: Math.max(0, Number(e.target.value) || 0) }))}
+                    onFocus={(e) => qtyGuard.focus(e.currentTarget.value)}
+                    onChange={(e) => {
+                      // A barcode scanned into this box leaves the quantity as it was. See `ui/qtyBox.ts`.
+                      const typed = qtyGuard.next(e.target.value)
+                      onEdit(line.key, (l) => ({ ...l, qty: Math.max(0, Number(typed) || 0) }))
+                    }}
                   />
                 </td>
                 {/* The printed price on the packet, for the unit being sold. A rate above it is said in red: the law caps a sale at MRP. */}

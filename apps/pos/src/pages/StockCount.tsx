@@ -10,6 +10,7 @@ import { useConfirm } from '../ui/useConfirm'
 import { useShopChanged } from '../core/useShopChanged'
 import { useAction } from '../core/useAction'
 import { NotOnSheet } from './stockCount/NotOnSheet'
+import { useCountJump, COUNT_SEARCH } from './stockCount/useCountJump'
 
 /**
  * Counting the shelves.
@@ -166,19 +167,9 @@ export default function StockCount() {
     return { counted, differing, shortValue, overValue, total: sheet.lines.length }
   }, [sheet])
 
-  const visible = useMemo(() => {
-    if (!sheet) return []
-    const needle = term.trim().toLowerCase()
-    return sheet.lines.filter((l) => {
-      if (onlyPending && l.countedQty !== null) return false
-      if (!needle) return true
-      return (
-        l.productName.toLowerCase().includes(needle) ||
-        (l.code ?? '').toLowerCase().includes(needle) ||
-        (l.barcode ?? '').toLowerCase().includes(needle)
-      )
-    })
-  }, [sheet, term, onlyPending])
+  const jump = useCountJump(db, sheet, term, setTerm)
+  const visible = !sheet ? [] : sheet.lines.filter((l) =>
+    l.productId === jump.jumped || ((!onlyPending || l.countedQty === null) && jump.shows(l)))
 
   if (!canCount) {
     return <Empty>Counting stock needs permission to submit stock entries.</Empty>
@@ -227,9 +218,10 @@ export default function StockCount() {
             }
           >
             <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-              <input className="input" id="count-search" style={{ flex: 1, minWidth: 200 }}
-                placeholder="Jump to an item — name, code or barcode"
-                value={term} onChange={(e) => setTerm(e.target.value)} />
+              <input className="input" id={COUNT_SEARCH} style={{ flex: 1, minWidth: 200 }}
+                placeholder="Jump to an item — name, code or barcode, or scan it"
+                value={term} onChange={(e) => setTerm(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void jump.enter() } }} />
               <label style={{ fontSize: 12.5, display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} />
                 Only what is left
@@ -280,7 +272,8 @@ export default function StockCount() {
                             style={{ textAlign: 'right' }}
                             defaultValue={line.countedQty === null ? '' : Quantity.formatQty(line.countedQty)}
                             onBlur={(e) => void record(line.productId, e.target.value)}
-                            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                            data-count-line={line.productId}
+                            onKeyDown={(e) => { if (e.key === 'Enter') jump.counted(e.target as HTMLInputElement) }}
                           />
                         </td>
                         <td className="r num">
