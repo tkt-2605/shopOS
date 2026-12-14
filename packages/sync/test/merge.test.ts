@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decideRow, decideDeletion, type MergeInput } from '../src/domain/merge.js'
+import { decideRow, decideDeletion, type MergeInput } from '../src/merge.js'
 
 /**
  * The rule that decides which copy of a row survives.

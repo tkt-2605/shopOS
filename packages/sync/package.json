@@ -9,6 +9,10 @@
     "./driver": "./src/driver.ts",
     "./clock": "./src/clock.ts",
     "./ids": "./src/ids.ts",
-    "./device": "./src/device.ts"
+    "./device": "./src/device.ts",
+    "./merge": "./src/merge.ts",
+    "./backoff": "./src/backoff.ts",
+    "./auth": "./src/auth.ts",
+    "./reach": "./src/reach.ts"
   }
 }
