@@ -238,6 +238,44 @@ backup.
 | `tools/dump-schema.ts` | Regenerates `docs/schema.md` (`npm run schema:doc`) |
 | `tools/fixtures/real-shop.db` | A dummy shop's database used by many tests (never a real shop) |
 | `tools/netns-bench/` | Shell scripts for the Linux network-namespace sync bench |
+| `tools/behind.cjs` | How far apart the dev tills on this PC are, read from their databases |
+| `tools/pull-shop-db.mjs` | Fetch a copy of a shop's database for support (`npm run pull-shop-db`) |
+| `tools/windows/` | `setup-ports.ps1`: firewall ports, and till 1 at Windows start-up |
+
+## The root folder, file by file
+
+What git holds at the top:
+
+| File or folder | What it is |
+|---|---|
+| `package.json` | The npm workspace (`packages/*`, `apps/*`, `tools/*`) and the root commands: `test`, `typecheck`, `schema:doc`, `portal`, `release-pair` |
+| `vitest.config.ts` | The five test projects |
+| `tsconfig.base.json` | Compiler settings every project extends |
+| `Cargo.toml`, `Cargo.lock` | The Rust workspace: the till and `crates/shopos-net` |
+| `release-holds.json` | Versions held back from shops; read by `tools/release.ts` |
+| `.github/workflows/` | `ci.yml`, `release.yml`, the nightly soak and the Layer 2 bench |
+| `docker/bench/` | The container Layer 2 of the sync bench runs in |
+| `.gitattributes`, `.gitignore` | Line endings; what stays off git |
+| `CLAUDE.md`, `README.md` | The rules in a page; a pointer to this manual |
+
+What is only on this PC (git-ignored), and whether it can go:
+
+| Path | What it is | Safe to delete? |
+|---|---|---|
+| `node_modules/`, `*/node_modules/` | Installed packages | Yes; `npm install` puts them back |
+| `apps/pos/dist/`, `apps/storefront/dist/`, `packages/core/dist/` | Build output | Yes; the next build remakes them |
+| `apps/pos/sourcemaps/` | Source maps kept from builds, to read a shop's crash trace | Keep |
+| `apps/pos/src-tauri/.env`, `apps/pos/.env.development` | Values baked into a build (see above) | Keep |
+| `deploy/portal/portal.env` | The portal's secrets, including the licence signing key | Keep; never commit |
+| `tools/fixtures/real-shop.db` | The test shop many tests open | Keep |
+| `.cargo/config.toml` | Sends Rust builds to `D:\shopos-build\target` | Keep |
+| `.release-pair/` | Old releases' core, unpacked by `tools/release-pair.mjs` | Yes; it unpacks again when run |
+| `design/__pycache__/` | Python's cache | Yes |
+| `docs/specs.zip` | The owner's own archive of the specs | Keep; never commit |
+| `mobile/storefront/android/keystore.properties` | The Android release key's password | Keep; never commit |
+
+The Rust build itself is not here: `.cargo/config.toml` moves it to
+`D:\shopos-build\target`, which is also where the dev tills live.
 
 ## Branches
 
