@@ -13,6 +13,13 @@
     "./merge": "./src/merge.ts",
     "./backoff": "./src/backoff.ts",
     "./auth": "./src/auth.ts",
-    "./reach": "./src/reach.ts"
+    "./reach": "./src/reach.ts",
+    "./shape": "./src/shape.ts",
+    "./tables": "./src/tables.ts",
+    "./q": "./src/q.ts",
+    "./changefeed": "./src/changefeed.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45.2"
   }
 }

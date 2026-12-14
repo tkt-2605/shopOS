@@ -23,42 +23,13 @@
  * produces a bill neither till ever had.
  */
 
-/**
- * A row as it travels: column name to value.
- *
- * The same shape as the driver's `Row`, spelled out here rather than imported,
- * because the domain describes records and never touches the database that
- * holds them. The two are structurally one type, so either is accepted where
- * the other is asked for.
+/*
+ * The shapes themselves -- a record, its lines, a change and a batch -- are
+ * the sync library's (`@shopos/sync/shape`). Which of ShopOS's tables travel
+ * is ShopOS's, and is written here and registered with the library at load.
  */
-type Row = Record<string, string | number | bigint | Uint8Array | null>
-
-export interface RecordShape {
-  table: string
-  /** The column the row is identified by. `settings` is keyed by its name. */
-  key: string
-  /** Tables holding this record's lines, and the column pointing back here. */
-  lines: ReadonlyArray<{ table: string; parentKey: string }>
-  /**
-   * When only some of this table's rows travel, the condition the ones that do
-   * satisfy — as SQL, because the two places that need it are a trigger and an
-   * `INSERT … SELECT`.
-   *
-   * Absent for every table but two -- bills (042) and returns (057) -- and that is the point of it being here
-   * rather than a name checked against in a loop somewhere: the rule is a
-   * replication decision, and this file is where replication decisions are
-   * written down once instead of three times.
-   */
-  travels?: string
-  /**
-   * Columns that say when a machine wrote the row rather than what the row
-   * says. Two copies that differ only in these are one row, and arriving is
-   * not an edit. Only the two ledgers whose ids two tills can derive alike:
-   * `gl_entries`, and `stock_ledger`, whose correction of a double reversal
-   * (`stockReversals.ts`, `<id>~dup`) every till that finds one writes itself.
-   */
-  incidental?: readonly string[]
-}
+import { setReplicated, type RecordShape } from '@shopos/sync/shape'
+export { shapeOf, type RecordShape, type ChangeRecord, type ChangeBatch } from '@shopos/sync/shape'
 
 /**
  * Every table whose rows travel on their own, **in dependency order**.
@@ -201,11 +172,7 @@ export const REPLICATED: readonly RecordShape[] = [
   { table: 'custom_fields', key: 'id', lines: [] },
 ]
 
-const BY_TABLE = new Map(REPLICATED.map((r) => [r.table, r]))
-
-export function shapeOf(table: string): RecordShape | undefined {
-  return BY_TABLE.get(table)
-}
+setReplicated(REPLICATED)
 
 /**
  * Tables that are deliberately not replicated, with the reason kept beside the
@@ -223,28 +190,4 @@ export const NOT_REPLICATED: Readonly<Record<string, string>> = {
   discrepancies_seen: 'which discrepancies somebody at this till has been told about. The other till tells its own people',
   migration_sums: 'what each migration said when it ran on this machine, to notice one edited afterwards',
   web_state: 'the main\'s key for signing customers\' web sessions, and Google\'s keys as it last fetched them. A new main makes its own',
-}
-
-/** One record as it crosses between two tills. */
-export interface ChangeRecord {
-  table: string
-  rowId: string
-  op: 'upsert' | 'delete'
-  /** Null for a delete, and for a row that vanished before it could be read. */
-  row: Row | null
-  /** Its lines, by table. Absent for a record that has none. */
-  lines?: Record<string, Row[]>
-}
-
-/** A batch of records, and how far through the sender's feed it reaches. */
-export interface ChangeBatch {
-  /** The sending machine, so the receiver can attribute and tiebreak. */
-  fromDevice: string | null
-  /** The sender's schema version. A mismatch refuses before any row moves. */
-  schemaVersion: number
-  records: ChangeRecord[]
-  /** The feed seq of the last record here. The receiver's next cursor. */
-  upTo: number
-  /** False when there is more waiting behind this batch. */
-  complete: boolean
 }
