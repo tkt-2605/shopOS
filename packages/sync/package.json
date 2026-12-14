@@ -1,0 +1,14 @@
+{
+  "name": "@shopos/sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./driver": "./src/driver.ts",
+    "./clock": "./src/clock.ts",
+    "./ids": "./src/ids.ts",
+    "./device": "./src/device.ts"
+  }
+}

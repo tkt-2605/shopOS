@@ -20,13 +20,15 @@ WORKDIR /shopos
 # (tsx, better-sqlite3) are installed.
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/core/package.json ./packages/core/
+COPY packages/sync/package.json ./packages/sync/
 COPY apps/portal/package.json ./apps/portal/
 COPY apps/pos/package.json ./apps/pos/
 COPY tools/virtual-till/package.json ./tools/virtual-till/
 COPY tools/synthetic-shop/package.json ./tools/synthetic-shop/
-RUN npm ci --workspace @shopos/portal --workspace @shopos/core --include-workspace-root --no-audit --no-fund
+RUN npm ci --workspace @shopos/portal --workspace @shopos/core --workspace @shopos/sync --include-workspace-root --no-audit --no-fund
 
 COPY packages/core ./packages/core
+COPY packages/sync ./packages/sync
 COPY apps/portal ./apps/portal
 
 # The database and the files sent to support live on the volume, never in the image.
