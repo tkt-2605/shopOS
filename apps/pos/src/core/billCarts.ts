@@ -163,7 +163,7 @@ export async function repriceCart(db: SqlDriver, cart: Cart): Promise<(cart: Car
     const resolved = await resolveLinePrice(db, context, {
       productId: line.product.id,
       saleUnit: line.saleUnit,
-      qty: Quantity.fromUnits(line.qty),
+      qty: Quantity.fromTypedUnits(line.qty),
       batchId: pricingBatch(line),
     })
     priced.set(line.key, { ...resolved, as: pricedForOf(line, customer) })
@@ -194,7 +194,7 @@ export function snapshotOf(
   const lines = cart.lines.map((line): BillLineInput => ({
     productId: line.product.id,
     saleUnit: line.saleUnit,
-    qty: Quantity.fromUnits(line.qty),
+    qty: Quantity.fromTypedUnits(line.qty),
     ...(pricingBatch(line) ? { batchId: pricingBatch(line) } : {}),
     // A typed rate is the cashier's; anything else is passed back as already
     // resolved so a held bill is not re-priced behind the customer.
@@ -213,7 +213,7 @@ export function snapshotOf(
   // invisible — the cashier would go on billing against a draft that stopped
   // saving. The screen shows the clamp; this sends what the screen shows.
   const forTotals = cart.lines.map((l) => ({
-    qty: Quantity.fromUnits(l.qty),
+    qty: Quantity.fromTypedUnits(l.qty),
     rate: l.rate as never,
     taxRateBp: l.product.taxRateBp,
     rateIncludesTax: l.includesTax !== false,

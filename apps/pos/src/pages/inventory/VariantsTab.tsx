@@ -7,6 +7,7 @@ import { useDb, useUser } from '../../core/CoreProvider'
 import { useShopChanged } from '../../core/useShopChanged'
 import { Alert } from '../../ui/components'
 import type { Draft } from './draft'
+import { useShelfPrices, ShelfSplit, priceName } from './ShelfPrices'
 
 /**
  * The Variants tab: one item in several kinds -- the XO pen in blue, black
@@ -39,6 +40,9 @@ export function VariantsTab({ draft, setDraft, highlightId, onHistory, onChanged
   const [split, setSplit] = useState<Record<string, string>>({})
   const [note, setNote] = useState<{ kind: 'ok' | 'bad'; text: string } | null>(null)
   const familyId = draft.id
+  /* A variant on the shelf at more than one price says so on its row (070);
+     the prices themselves are changed on the Stock tab. */
+  const shelfPrices = useShelfPrices(db, rows)
 
   /* `live` is false once the page has closed: an answer that comes back after
      that has nowhere to go, and a database already closed is not an error. */
@@ -179,6 +183,7 @@ export function VariantsTab({ draft, setDraft, highlightId, onHistory, onChanged
                     </td>
                     <td className="r num" style={{ color: v.qtyOnHand <= 0 ? 'var(--danger)' : undefined }}>
                       {Quantity.formatQty(v.qtyOnHand)}
+                      {shelfPrices.has(v.id) && <ShelfSplit choices={shelfPrices.get(v.id)!} />}
                     </td>
                     <td className="r">
                       {shared ? (
@@ -186,6 +191,12 @@ export function VariantsTab({ draft, setDraft, highlightId, onHistory, onChanged
                       ) : (
                         <input className="input num" defaultValue={Money.format(v.baseRate)} aria-label={`Price of ${v.variantLabel}`}
                           style={{ maxWidth: 100, textAlign: 'right' }} onBlur={(e) => void reprice(v, e.target.value)} />
+                      )}
+                      {shelfPrices.has(v.id) && (
+                        <div className="src">
+                          also {shelfPrices.get(v.id)!.filter((p) => p.rate !== v.baseRate || p.mrp !== v.mrp)
+                            .map(priceName).join('; ')}
+                        </div>
                       )}
                     </td>
                     <td>

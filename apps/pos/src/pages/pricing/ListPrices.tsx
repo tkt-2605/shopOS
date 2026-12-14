@@ -12,6 +12,7 @@ import { useConfirm } from '../../ui/useConfirm'
 import { belowCostMessage, retryBelowCost } from '../../ui/belowCost'
 import { LadderEditor, describeRowsProblem, type LadderRow } from '../../ui/LadderEditor'
 import { usePickList, Results } from '../../ui/PickList'
+import { useScanChoice, codeOnSeveral } from '../../ui/ScanChoice'
 import { useSearch } from '../../ui/useSearch'
 import { NewList } from './NewList'
 
@@ -374,22 +375,31 @@ function People({ people, canWrite, onAdd, onDrop }: {
 }
 
 /** A search under the table that opens an item's price on this list. */
-function AddItem({ onPick }: { onPick: (p: ProductListItem) => void }) {
+export function AddItem({ onPick }: { onPick: (p: ProductListItem) => void }) {
   const db = useDb()
   const [term, setTerm] = useState('')
   const box = useRef<HTMLInputElement>(null)
   const search = useSearch(term, (t) => searchProducts(db, { term: t, limit: 15 }))
   const choose = (p: ProductListItem) => { setTerm(''); onPick(p) }
+  /* A code on several items asks which, as Billing and Stock In do (069),
+     rather than putting the first of them on the list. */
+  const scanChoice = useScanChoice((p) => choose(p))
   const pick = usePickList({
     count: search.rows.length, resetKey: term,
     onPick: (i) => { const hit = search.rows[i]; if (hit) choose(hit) },
-    enter: async () => { const [hit] = await search.latest(); if (hit) choose(hit) },
+    enter: async () => {
+      const rows = await search.latest()
+      if (scanChoice.ask(rows, term.trim())) return setTerm('')
+      const [hit] = rows
+      if (hit) choose(hit)
+    },
   })
   return (
     <div style={{ marginTop: 12, maxWidth: 420 }}>
       <input className="input" ref={box} placeholder="Add an item to this list — search by name or barcode"
         value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={pick.searchKeyDown} />
-      <Results anchor={box} open={search.rows.length > 0}>
+      {scanChoice.dialog}
+      <Results anchor={box} open={search.rows.length > 0 && !codeOnSeveral(search)}>
         <div {...pick.listProps}>
           {search.rows.map((p, i) => (
             <div key={p.id} style={{ padding: '7px 10px' }} {...pick.rowProps(i)}>

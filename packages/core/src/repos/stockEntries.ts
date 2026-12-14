@@ -65,8 +65,11 @@ export async function listStockEntries(db: SqlDriver, filter: StockEntryFilter):
     where.push(`(LOWER(e.doc_no) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(e.supplier_invoice_no, '')) LIKE ? ESCAPE '\\'
       OR LOWER(COALESCE(e.reference, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(s.name, e.supplier_name, '')) LIKE ? ESCAPE '\\'
       OR EXISTS (SELECT 1 FROM stock_entry_items i JOIN products p ON p.id = i.product_id
-                  WHERE i.entry_id = e.id AND LOWER(p.name) LIKE ? ESCAPE '\\'))`)
-    params.push(like, like, like, like, like)
+                  WHERE i.entry_id = e.id AND LOWER(p.name) LIKE ? ESCAPE '\\')
+      OR EXISTS (SELECT 1 FROM stock_entry_items i JOIN product_barcodes b ON b.product_id = i.product_id
+                  WHERE i.entry_id = e.id AND b.barcode = ? AND b.deleted_at IS NULL))`)
+    // A scanned pack finds the entries it came in on: by any of its codes, whole, as the counter matches one.
+    params.push(like, like, like, like, like, filter.search!.trim())
   }
   params.push(filter.limit ?? 500)
 

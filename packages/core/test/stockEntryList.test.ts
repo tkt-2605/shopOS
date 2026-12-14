@@ -4,6 +4,7 @@ import { listStockEntries, loadStockEntry } from '../src/repos/stockEntries.js'
 import { rupees, type Money } from '../src/money.js'
 import { fromUnits } from '../src/quantity.js'
 import { newId } from '../src/ids.js'
+import { setBarcodes } from '../src/services/barcodes.js'
 import { freshDb, makeProduct, type Fixture } from './helpers.js'
 
 /**
@@ -74,6 +75,15 @@ describe('the list of stock entries', () => {
     expect((await listStockEntries(fx.db, { ...month, search: 'binding' })).map((r) => r.entryType)).toEqual(['purchase', 'opening'])
     expect(await listStockEntries(fx.db, { ...month, search: '100%' })).toEqual([])
     expect(await listStockEntries(fx.db, { ...month, search: 'mills' })).toHaveLength(1)
+  })
+
+  it('finds the entries an item came in on from a scan of any of its codes', async () => {
+    const set = await setBarcodes(fx.db, { actorId: fx.adminId }, tape, [{ barcode: '8901234500028' }, { barcode: '8901234500035', label: 'case' }])
+    expect(set.ok).toBe(true)
+    expect((await listStockEntries(fx.db, { ...month, search: '8901234500035' })).map((r) => r.entryType)).toEqual(['purchase', 'opening'])
+    expect((await listStockEntries(fx.db, { ...month, search: ' 8901234500028 ' })).map((r) => r.entryType)).toEqual(['purchase', 'opening'])
+    // A code is matched whole: part of one is not a scan.
+    expect(await listStockEntries(fx.db, { ...month, search: '89012345000' })).toEqual([])
   })
 
   it('keeps cancelled entries out until asked for, then shows what they had moved', async () => {

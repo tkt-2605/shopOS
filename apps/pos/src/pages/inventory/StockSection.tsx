@@ -1,12 +1,22 @@
 import { Field } from '../../ui/components'
 import { UnitRows } from './UnitRows'
 import type { Draft } from './draft'
+import type { Ask } from '../../ui/useConfirm'
+import { ShelfPricesPanel, type PricedThing } from './ShelfPricesPanel'
 
-/** The Stock tab: the units it sells in, when to buy more, and whether it is counted at all. */
-export function StockSection({ draft, setDraft }: { draft: Draft; setDraft: (draft: Draft) => void }) {
+/** The Stock tab: the units it sells in, the prices its stock is at, when to buy more, and whether it is counted at all. */
+export function StockSection({ draft, setDraft, priced, ask, onChanged }: {
+  draft: Draft
+  setDraft: (draft: Draft) => void
+  /** The item, or each of its variants, whose prices on the shelf are listed. Empty for an item not yet saved. */
+  priced: PricedThing[]
+  ask: Ask
+  onChanged: () => void
+}) {
   return (
     <>
       <UnitRows draft={draft} setDraft={setDraft} />
+      {priced.length > 0 && <ShelfPricesPanel things={priced} ask={ask} onChanged={onChanged} />}
 
       <div style={{ marginTop: 14, paddingTop: 13, borderTop: '1px solid var(--rule-soft)' }}>
         <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 3 }}>Buying</div>

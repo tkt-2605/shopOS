@@ -3,8 +3,9 @@ import { Money, Quantity, directionOf, signedQty, chargesTax, type StockEntryTyp
 import { Empty, Rupees } from '../../ui/components'
 import { GstSwitch } from '../../ui/GstSwitch'
 import { costNote } from '../../ui/costNote'
+import { useQtyGuard } from '../../ui/qtyBox'
 import type { Side } from '../../ui/gstPair'
-import { BatchCells, PriceCells, sellsBelowCost, type Line } from './cells'
+import { BatchCells, FromPrice, PriceCells, sellsBelowCost, type Line } from './cells'
 
 /**
  * The lines of a stock entry being typed: one row per item, with its quantity,
@@ -34,6 +35,7 @@ export function LinesTable({
   typeCost: (l: Line, side: Side, text: string) => void
   taxOf: (l: Line) => number
 }) {
+  const qtyGuard = useQtyGuard()
   return (
     <div className="card card-scroll">
       <table className="entry-lines">
@@ -64,7 +66,7 @@ export function LinesTable({
                is, a shopkeeper can see what the shelf will say afterwards
                before pressing save. */
             const after = Quantity.addQty(
-              l.product.qtyOnHand, signedQty(entryType, Quantity.fromUnits(typed)),
+              l.product.qtyOnHand, signedQty(entryType, Quantity.fromTypedUnits(typed)),
             )
             return (
               <tr key={l.key}>
@@ -82,7 +84,15 @@ export function LinesTable({
                 </td>
                 <td className="r">
                   <input className="qty-input num" value={l.qty}
-                    onChange={(e) => setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, qty: e.target.value } : x))} />
+                    onFocus={(e) => qtyGuard.focus(e.currentTarget.value)}
+                    onChange={(e) => {
+                      // A barcode scanned into this box leaves the quantity as it was. See `ui/qtyBox.ts`.
+                      const typed = qtyGuard.next(e.target.value)
+                      setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, qty: typed } : x))
+                    }} />
+                  {!batched && outgoing(l) && (l.prices?.length ?? 0) > 1 && (
+                    <FromPrice line={l} onChange={(batchNo) => setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, batchNo } : x))} />
+                  )}
                 </td>
                 {batched && <BatchCells line={l} outgoing={outgoing(l)}
                   onChange={(change) => setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, ...change } : x))} />}

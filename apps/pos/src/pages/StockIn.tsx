@@ -144,7 +144,9 @@ function NewEntry({ open, onSaved }: {
     // same item may be added again, once per batch.
     const line = await blankLine(db, product, batched)
     setLines((prev) => {
-      if (!batched && prev.some((l) => l.product.id === product.id)) return prev
+      /* Once per batch with batches on, and once per price for an item on
+         the shelf at more than one: two pens written off at ₹10 and two at ₹12. */
+      if (!batched && (line.prices?.length ?? 0) < 2 && prev.some((l) => l.product.id === product.id)) return prev
       /* A second batch of an item the order asked for counts against the
          same order line, at the order's cost; anything else is goods the
          order never asked for, coming in on the same bill. */
@@ -157,7 +159,7 @@ function NewEntry({ open, onSaved }: {
   }
 
   /** Whether this line takes stock off, once the kind of entry and its sign have had their say. */
-  const outgoing = (l: Line) => signedQty(entryType, Quantity.fromUnits(Number(l.qty) || 0)) < 0
+  const outgoing = (l: Line) => signedQty(entryType, Quantity.fromTypedUnits(Number(l.qty) || 0)) < 0
   /** The cost the line will be posted with, before GST -- see `costOf`. */
   const costText = (l: Line) => costOf(l, outgoing(l))
   /** How costs are typed and shown: the switch, on a purchase; before GST on anything else, which carries none. */
@@ -231,10 +233,10 @@ function NewEntry({ open, onSaved }: {
       } : {}),
       lines: lines.map((l, i) => ({
         productId: l.product.id,
-        ...(batched && l.batchNo.trim() !== '' ? { batchNo: l.batchNo, expiryDate: expiries[i] ?? null } : {}),
+        ...((batched || outgoing(l)) && l.batchNo.trim() !== '' ? { batchNo: l.batchNo, expiryDate: expiries[i] ?? null } : {}),
         /* As typed. `createStockEntry` applies the direction, so this screen
            and any other way in agree without each having to remember it. */
-        qty: Quantity.fromUnits(Number(l.qty) || 0),
+        qty: Quantity.fromTypedUnits(Number(l.qty) || 0),
         unitCost: (Money.parseMoney(costText(l)) ?? 0) as never,
         ...ownPrice(l),
         ...(purchase ? { taxRateBp: pct(l.gst), cessRateBp: pct(l.cess) } : {}),

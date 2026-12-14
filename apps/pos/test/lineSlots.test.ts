@@ -21,6 +21,6 @@ describe('slots under a bill line', () => {
   it('each have a key of their own', () => {
     const keys = LINE_SLOTS.map((s) => s.key)
     expect(new Set(keys).size).toBe(keys.length)
-    expect(keys).toEqual(['batch', 'short'])
+    expect(keys).toEqual(['batch', 'priceSplit', 'short'])
   })
 })

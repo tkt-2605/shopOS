@@ -3,6 +3,7 @@ import type { Money } from '../../money.js'
 import type { Qty } from '../../quantity.js'
 import type { PriceSource } from '../../domain/pricing.js'
 import type { StockShortfall } from '../stock.js'
+import type { BillPriceSplit } from './stock.js'
 import type { PeriodClosed } from '../books.js'
 import type { BelowCostRefusal } from '../belowCost.js'
 
@@ -186,6 +187,8 @@ export type SubmitBillResult =
     }
   | AmendBillRefusal
   | { ok: false; code: 'INSUFFICIENT_STOCK'; shortfalls: StockShortfall[] }
+  /** A line wants more than its own price holds while another price has stock: split it (`refusedOnPriceSplit`). */
+  | { ok: false; code: 'PRICE_SPLIT'; splits: BillPriceSplit[] }
   /** A line sells for less than it cost (`services/belowCost.ts`). */
   | BelowCostRefusal
   | { ok: false; code: 'CREDIT_LIMIT_EXCEEDED'; limit: Money; projected: Money; excess: Money }

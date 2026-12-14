@@ -14,6 +14,7 @@ import { costNote } from '../costNote'
 import { pairOf, type Side } from '../gstPair'
 import { GstSwitch, useGstMode } from '../GstSwitch'
 import { useListRates } from './useListRates'
+import { useQtyGuard } from '../qtyBox'
 
 /**
  * A new document, or -- given `editing` -- a draft opened again to change it.
@@ -31,6 +32,7 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
   userId: string
 }) {
   const { db } = useCore()
+  const qtyGuard = useQtyGuard()
   const [partyId, setPartyId] = useState(editing?.customerId ?? editing?.supplierId ?? '')
   const [customers, setCustomers] = useState<CustomerListItem[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -152,7 +154,7 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
         ? { supplierId: partyId || null }
         : { customerId: partyId || null }),
       lines: lines.map((l) => {
-        const qty = Quantity.fromUnits(Number(l.qty) || 0)
+        const qty = Quantity.fromTypedUnits(Number(l.qty) || 0)
         /* To a supplier, the figure in the box that was typed in, saying which
            box it was: the service takes a with-GST rate apart itself, exactly,
            so nothing is worked out twice and no paisa is lost. A filled-in cost
@@ -298,7 +300,12 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
                 <td>{l.product.name}</td>
                 <td className="r">
                   <input className="qty-input num" value={l.qty}
-                    onChange={(e) => setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, qty: e.target.value } : x))} />
+                    onFocus={(e) => qtyGuard.focus(e.currentTarget.value)}
+                    onChange={(e) => {
+                      // A barcode scanned into this box leaves the quantity as it was. See `ui/qtyBox.ts`.
+                      const typed = qtyGuard.next(e.target.value)
+                      setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, qty: typed } : x))
+                    }} />
                 </td>
                 {forSupplier ? (
                   /* One box, read the way the switch in the header says; flip it

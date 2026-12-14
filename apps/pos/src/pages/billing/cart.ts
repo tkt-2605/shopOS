@@ -1,4 +1,4 @@
-import { CostFloor, Quantity, Totals, type UnderCost } from '@shopos/core'
+import { Batches, CostFloor, Quantity, Totals, type UnderCost } from '@shopos/core'
 import type { CartLine } from '../../core/useBillTabs'
 
 /*
@@ -17,7 +17,7 @@ import type { CartLine } from '../../core/useBillTabs'
  */
 export function totalsLinesOf(lines: CartLine[], taxed = true): Totals.TotalsLine[] {
   return lines.map((l) => ({
-    qty: Quantity.fromUnits(l.qty),
+    qty: Quantity.fromTypedUnits(l.qty),
     rate: l.rate as never,
     taxRateBp: taxed ? l.product.taxRateBp : 0,
     cessRateBp: taxed ? l.product.cessRateBp : 0,
@@ -79,7 +79,7 @@ export function underCostOf(
   lines.forEach((line, i) => {
     const cost = floors.get(line.product.id)
     const factor = line.units.find((u) => u.saleUnit === line.saleUnit)?.baseUnits ?? Quantity.fromUnits(1)
-    const baseQty = Math.round(Quantity.fromUnits(line.qty) * factor / Quantity.QTY_SCALE)
+    const baseQty = Math.round(Quantity.fromTypedUnits(line.qty) * factor / Quantity.QTY_SCALE)
     const sellsAt = CostFloor.soldPerBase((taxable[i] ?? 0) as never, baseQty as never)
     if (cost === undefined || sellsAt === null || sellsAt <= 0 || sellsAt >= cost) return
     under.push({ productId: line.product.id, name: line.product.name, sellsAt, cost: cost as never })
@@ -113,4 +113,46 @@ export function mrpOf(line: CartLine): number | null {
 export function aboveMrp(line: CartLine): boolean {
   const mrp = mrpOf(line)
   return mrp !== null && line.includesTax !== false && line.rate > mrp
+}
+
+/**
+ * A line split by price (070): what its own price holds stays on it, and the
+ * rest goes onto a line per other price, cheapest first, each up to what that
+ * price holds. Anything past every price stays on the first line, sold short
+ * as any line past the shelf is.
+ *
+ * Done in the item's base unit -- the batches count in it -- so a line of
+ * boxes becomes pieces. Every line comes back with no `pricedFor`, so the
+ * counter prices each again for its own quantity and batch (`repriceCart`);
+ * `rate` here is only what shows until it has.
+ */
+export function splitByPrice(line: CartLine, split: Batches.PriceSplit, makeKey: (i: number) => string): CartLine[] {
+  const one = Quantity.fromUnits(1)
+  const factor = Quantity.toUnits(line.units.find((u) => u.saleUnit === line.saleUnit)?.baseUnits ?? one)
+  const base = line.units.find((u) => u.baseUnits === one)
+  /* Quantities below are in base units; `per` turns them into the unit the
+     lines are left in -- the base unit when the item has one listed. */
+  const unit = base?.saleUnit ?? line.saleUnit
+  const per = base ? 1 : factor
+  const keep = Quantity.toUnits(split.available)
+  let left = line.qty * factor - keep
+  // No `pricedFor`: each line is priced again for what it now is.
+  const { pricedFor: _priced, ...bare } = line
+
+  const others: CartLine[] = []
+  split.others.forEach((choice, i) => {
+    if (left <= 0) return
+    const n = Math.min(left, Quantity.toUnits(choice.balance))
+    left -= n
+    others.push({
+      ...bare, key: makeKey(i), saleUnit: unit, qty: n / per,
+      rate: choice.rate, source: 'base_rate', sourceId: null, manual: false,
+      batchPick: choice.pick, batchMrp: choice.mrp,
+    })
+  })
+  const kept = (keep + Math.max(0, left)) / per
+  const first: CartLine[] = kept > 0
+    ? [{ ...bare, saleUnit: unit, qty: kept, ...(unit !== line.saleUnit ? { manual: false } : {}) }]
+    : []
+  return [...first, ...others]
 }

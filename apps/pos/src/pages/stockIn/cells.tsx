@@ -1,5 +1,5 @@
 import {
-  Batches, CostFloor, Money, Quantity, Tax, businessDate, type BatchRow, type CostHint, type ProductListItem,
+  Batches, CostFloor, Money, Quantity, Tax, businessDate, type BatchRow, type CostHint, type PriceOnShelf, type ProductListItem,
 } from '@shopos/core'
 import { bpOf, pairOf, type Side } from '../../ui/gstPair'
 
@@ -37,6 +37,12 @@ export interface Line {
   expiry: string
   /** The item's batches with stock, soonest expiry first, read when the line was added. */
   held: BatchRow[]
+  /**
+   * The prices the item is on the shelf at (070), read when the line was
+   * added: more than one, and goods going out say which price they came from
+   * by naming its batch in `batchNo` (the item's own price is no batch).
+   */
+  prices?: PriceOnShelf[]
   /** On a purchase: the GST and cess percentages the supplier billed, filled in from the item. */
   gst: string
   cess: string
@@ -60,6 +66,25 @@ export interface Line {
  * out, the batch is chosen from what is held, soonest expiry first, because
  * what is written off is nearly always what has gone past its date.
  */
+/**
+ * Which price goods going out came from, for an item on the shelf at more than
+ * one (070) in a shop without batches switched on: two of the ₹12 pens written
+ * off come out of the ₹12 packs, not the ₹10. The item's own price is no batch.
+ */
+export function FromPrice({ line, onChange }: { line: Line; onChange: (batchNo: string) => void }) {
+  const prices = line.prices ?? []
+  return (
+    <select className="select unit-select" aria-label="From price" style={{ marginTop: 3 }}
+      value={line.batchNo} onChange={(e) => onChange(e.target.value)}>
+      {prices.map((p) => (
+        <option key={p.pick} value={p.itemPrice ? '' : p.batchNos[0] ?? ''}>
+          from {p.mrp !== null ? `MRP ${Money.formatWithSymbol(p.mrp)}` : Money.formatWithSymbol(p.rate)} · {Quantity.formatQty(p.balance)} left
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export function BatchCells({ line, outgoing, onChange }: {
   line: Line
   outgoing: boolean

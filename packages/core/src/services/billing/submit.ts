@@ -10,7 +10,7 @@ import { nextDocNo } from '../numbering.js'
 import { applyBillFulfilment } from '../documents.js'
 import { loadBill, loadLoyaltyEntries, loadLoyaltyProgram, monthToDateSpend, recipientSnapshot } from './load.js'
 import type { SubmitBillInput, SubmitBillResult } from './types.js'
-import { assertCounterIsMine, refusedAsInvoice, refusedBelowCost, refusedOnCredit, shelfFor } from './guards.js'
+import { assertCounterIsMine, refusedAsInvoice, refusedBelowCost, refusedOnCredit, refusedOnPriceSplit, shelfFor } from './guards.js'
 import { postTenders } from './tender.js'
 import { takeOffShelf } from './stock.js'
 import { postVoucherGl } from '../ledger.js'
@@ -154,6 +154,9 @@ async function submitIn(
       const overLimit = await refusedOnCredit(tx, bill.customerId, sub(creditTotal, covered))
       if (overLimit) return overLimit
     }
+
+    const unsplit = await refusedOnPriceSplit(tx, lines, input.batchPicks, postingDate)
+    if (unsplit) return unsplit
 
     const { refusal: short, shortfalls } = await shelfFor(tx, lines)
     if (short) return short

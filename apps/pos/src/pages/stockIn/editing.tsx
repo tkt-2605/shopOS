@@ -1,5 +1,5 @@
 import {
-  Money, Quantity, Tax, Batches, batchesOf, productsByIds,
+  Money, Quantity, Tax, Batches, batchesOf, productsByIds, shelfPricesFor,
   type EntryToEdit, type AmendEntryResult, type SaveDraftEntryResult, type ReceiveResult, type SqlDriver,
 } from '@shopos/core'
 import type { Line } from './cells'
@@ -30,9 +30,10 @@ export async function linesFromEntry(
     const product = products.get(l.productId)
     if (!product) continue
     const held = batched ? await batchesOf(db, product.id, { inStockOnly: true }) : []
+    const prices = await shelfPricesFor(db, product.id)
     const qty = entry.entryType === 'adjustment' ? l.qty : Math.abs(l.qty)
     lines.push({
-      key: `${product.id}-${i}-${Date.now()}`, product, held,
+      key: `${product.id}-${i}-${Date.now()}`, product, held, prices,
       qty: Quantity.formatQty(qty as Quantity.Qty),
       cost: l.unitCost > 0 ? Money.format(l.unitCost) : '', costSide: 'before', hint: null, costFilled: false,
       batchNo: l.batchNo ?? '', expiry: l.expiryDate ? Batches.formatExpiry(l.expiryDate) : '',

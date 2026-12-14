@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Quantity, Permissions, costHint, createCategory, familyPriced, familyVersions, productsByIds, setProductActive,
+  Money, Quantity, Permissions, costHint, createCategory, familyPriced, familyVersions, productsByIds, setProductActive,
   type Category, type CostHint, type Ladder, type ProductListItem,
 } from '@shopos/core'
 import { useCore, useUser } from '../../core/CoreProvider'
@@ -15,6 +15,8 @@ import { PriceSection } from './PriceSection'
 import { StockSection } from './StockSection'
 import { RulesSection } from './RulesSection'
 import { VariantsTab } from './VariantsTab'
+import { useShelfPrices, rowShelfPrices, RowSplit } from './ShelfPrices'
+import type { PricedThing } from './ShelfPricesPanel'
 import { loadDraft } from './loadDraft'
 import { saveItem, type Say } from './saveItem'
 import type { Draft } from './draft'
@@ -127,8 +129,28 @@ export function ItemPage({ item, tab: startTab, highlightId, categories, ladders
     say(row.isActive ? `“${row.name}” is retired. The counter will not find it.` : `“${row.name}” is back on sale.`)
   }
 
-  // A family's stock is its own (held before it had variants) and its variants' together.
-  const stock = (row.qtyOnHand + variants.reduce((sum, v) => sum + v.qtyOnHand, 0)) as Quantity.Qty
+  /* A family's stock is its variants' and whatever it held before it had any.
+     The variants count in their own unit, which need not be the family's --
+     "488 box" for 488 pens (till 1, 15 Dec) -- so the figure is in theirs, with
+     the family's own beside it only when it holds some in another unit. */
+  const variantUnit = variants[0]?.baseUnit
+  const sameUnit = variantUnit === undefined || variants.every((v) => v.baseUnit === variantUnit)
+  const inVariants = variants.reduce((sum, v) => sum + v.qtyOnHand, 0)
+  const ownApart = variantUnit !== undefined && sameUnit && variantUnit !== row.baseUnit && row.qtyOnHand !== 0
+  const stock = (inVariants + (ownApart ? 0 : row.qtyOnHand)) as Quantity.Qty
+  const stockUnit = variantUnit !== undefined && sameUnit ? variantUnit : row.baseUnit
+
+  /* Every price the stock is at, the variants' with the item's (070). */
+  const family = useMemo(() => [row, ...variants], [row, variants])
+  const shelfPrices = useShelfPrices(db, family)
+  const atPrices = rowShelfPrices(shelfPrices, row, variants)
+  const priced: PricedThing[] = !draft?.id ? [] : variants.length === 0
+    ? [{ id: row.id, label: null, name: row.name, baseUnit: row.baseUnit }]
+    : [
+        ...(row.qtyOnHand !== 0 ? [{ id: row.id, label: `${row.name} (held before the variants)`, name: row.name, baseUnit: row.baseUnit }] : []),
+        ...variants.map((v) => ({ id: v.id, label: v.variantLabel ?? v.name, name: v.name, baseUnit: v.baseUnit })),
+      ]
+  const otherRates = [...new Set(atPrices.flatMap((f) => f.choices.map((c) => c.rate)))].filter((r) => r !== row.baseRate)
   const beforeTax = Math.round((row.baseRate * 10_000) / (10_000 + row.taxRateBp + row.cessRateBp))
   const margin = cost && beforeTax > 0 ? Math.round(((beforeTax - cost.unitCost) / beforeTax) * 100) : null
 
@@ -154,8 +176,15 @@ export function ItemPage({ item, tab: startTab, highlightId, categories, ladders
         </div>
         <span style={{ flex: 1 }} />
         <div className="item-figs">
-          <div><span className="k">In stock</span><span className="v">{Quantity.formatQty(stock)} {row.baseUnit}</span></div>
-          <div><span className="k">Rate</span><span className="v"><Rupees value={row.baseRate} /></span></div>
+          <div>
+            <span className="k">In stock</span>
+            <span className="v">{Quantity.formatQty(stock)} {stockUnit}{ownApart && ` + ${Quantity.formatQty(row.qtyOnHand)} ${row.baseUnit}`}</span>
+            <RowSplit found={atPrices} />
+          </div>
+          <div>
+            <span className="k">Rate</span><span className="v"><Rupees value={row.baseRate} /></span>
+            {otherRates.length > 0 && <div className="src">also {otherRates.sort((a, b) => a - b).map((r) => Money.formatWithSymbol(r as Money.Money)).join(', ')}</div>}
+          </div>
           <div><span className="k">Cost</span><span className="v">{cost ? <Rupees value={cost.unitCost} /> : '—'}</span></div>
           <div><span className="k">Margin</span><span className="v">{margin === null ? '—' : `${margin}%`}</span></div>
         </div>
@@ -184,7 +213,7 @@ export function ItemPage({ item, tab: startTab, highlightId, categories, ladders
           <VariantsTab draft={draft} setDraft={setDraft} highlightId={highlightId} onHistory={setHistory}
             onChanged={() => void refreshHead()} />
         ) : tab === 'stock' ? (
-          <StockSection draft={draft} setDraft={setDraft} />
+          <StockSection draft={draft} setDraft={setDraft} priced={priced} ask={ask} onChanged={() => void refreshHead()} />
         ) : (
           <RulesSection draft={draft} setDraft={setDraft} />
         )}

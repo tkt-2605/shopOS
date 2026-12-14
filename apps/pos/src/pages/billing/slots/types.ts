@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Features, StockPolicy } from '@shopos/core'
+import type { Batches, Features, StockPolicy } from '@shopos/core'
 import type { CartLine } from '../../../core/useBillTabs'
 import type { ShortLine } from '../cart'
 
@@ -10,6 +10,9 @@ export interface LineSlotContext {
   stockPolicy: StockPolicy
   short: ReadonlyMap<string, ShortLine>
   onEdit: (key: string, change: (line: CartLine) => CartLine) => void
+  /** Lines that must be split by price before Pay, by key (`usePriceSplits`). */
+  splits?: ReadonlyMap<string, Batches.PriceSplit>
+  onSplit?: (key: string) => void
 }
 
 export interface LineSlot {
