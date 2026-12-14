@@ -939,6 +939,66 @@ describe('one bill refunded on two tills while apart', () => {
       expect(held.map((r) => r.doc_no).sort()).toEqual([onA, onB].sort())
     }
   })
+
+  /**
+   * Found by the 0.9.3 release soak (14 Dec). The return was numbered on the
+   * till that took it, but a refund onto the customer's account also makes a
+   * credit note -- a payment entry -- and that was still numbered on the
+   * bill's counter: two tills made RBC/2627/00002, and each set the other's
+   * aside, with the return hanging from it.
+   */
+  it('keeps both refunds onto the account, each credit note under the till that made it', async () => {
+    const customer = await makeCustomer(a.db)
+    const { billId, itemId } = await as(a, async () => {
+      const p = await makeProduct(a.db, { baseRate: rupees(100), taxRateBp: 0 })
+      await a.db.transaction((tx) => postMovement(tx, {
+        productId: p, qtyChange: fromUnits(10), voucherType: 'opening', voucherId: newId(), postingDate: '2026-01-01',
+      }))
+      const second = await createRegister(a.db, { name: 'Front Counter', prefix: 'FC', actorId: a.fx!.adminId })
+      if (!second.ok) throw new Error(second.code)
+      await claimRegister(a.db, { registerId: a.fx!.seed.registerId })
+      // Sold on credit: what comes back goes onto the account as a credit note.
+      const draft = await createBill(a.db, {
+        registerId: a.fx!.seed.registerId, customerId: customer, lines: [{ productId: p, qty: fromUnits(4) }], actorId: a.fx!.adminId,
+      })
+      if (!draft.ok) throw new Error(draft.code)
+      const paid = await submitBill(a.db, {
+        billId: draft.billId, payments: [{ method: 'credit', amount: draft.grandTotal }], actorId: a.fx!.adminId,
+      })
+      if (!paid.ok) throw new Error(paid.code)
+      const item = await a.db.get<{ id: string }>('SELECT id FROM bill_items WHERE bill_id = ?', [draft.billId])
+      return { billId: draft.billId, itemId: item!.id }
+    })
+    await bothWays()
+    await as(b, async () => {
+      const fc = await b.db.get<{ id: string }>(`SELECT id FROM registers WHERE prefix = 'FC'`)
+      await claimRegister(b.db, { registerId: fc!.id })
+    })
+
+    const refund = (till: Till) => as(till, async () => {
+      const ret = await createReturn(till.db, {
+        billId, lines: [{ billItemId: itemId, qty: fromUnits(1) }], refundMethod: 'credit', actorId: a.fx!.adminId,
+      })
+      if (!ret.ok) throw new Error(ret.code)
+      const done = await submitReturn(till.db, { returnId: ret.returnId, actorId: a.fx!.adminId })
+      if (!done.ok) throw new Error(done.code)
+      return done.creditNoteDocNo
+    })
+    const onA = await refund(a)
+    const onB = await refund(b)
+    expect(onA).toBeTruthy()
+    expect(onB).toMatch(/FC\//)
+    expect(onA).not.toBe(onB)
+
+    await bothWays()
+    for (const till of [a, b]) {
+      const setAside = await till.db.query<{ table_name: string; reason: string }>('SELECT table_name, reason FROM sync_quarantine')
+      expect(setAside, 'nothing set aside').toEqual([])
+      const notes = await till.db.query<{ doc_no: string }>(
+        'SELECT doc_no FROM payment_entries WHERE doc_no IN (?, ?)', [onA!, onB!])
+      expect(notes.map((r) => r.doc_no).sort()).toEqual([onA, onB].sort())
+    }
+  })
 })
 
 describe('the same name made on two tills while apart', () => {

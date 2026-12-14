@@ -92,8 +92,11 @@ export async function submitReturn(
        apart both drew from the bill's counter's series -- both minted the same
        credit note number, and after sync each till quarantined the other's
        return, so a refund taken on one never reached the other. The bill's
-       prefix is only the fallback for a till with no counter of its own. */
-    docNo = await nextDocNo(tx, 'return', await seriesPrefix(tx, register?.prefix ?? 'XX'), now)
+       prefix is only the fallback for a till with no counter of its own.
+       The credit note a refund onto the account makes is numbered the same
+       way, for the same reason (0.9.3's release soak, 14 Dec). */
+    const series = await seriesPrefix(tx, register?.prefix ?? 'XX')
+    docNo = await nextDocNo(tx, 'return', series, now)
 
     await restock(tx, {
       returnId: input.returnId,
@@ -120,7 +123,7 @@ export async function submitReturn(
       reference: `${docNo} against ${bill.docNo}`,
       reason: ret.reason,
       registerId: bill.registerId,
-      registerPrefix: register?.prefix ?? null,
+      registerPrefix: series,
       actorId: input.actorId,
       now,
     })
