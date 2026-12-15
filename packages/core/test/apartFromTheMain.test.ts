@@ -555,6 +555,39 @@ describe('the main is off and both counters act on the same record', () => {
     await expectSettled(['advance_spent_twice'])
   })
 
+  /* The 0.9.4 release soak (14 Dec, seed 64125324). Both counters spent one
+     advance on the same bill while apart: one allocation row each, for one
+     (payment, bill) pair, which the union settles to the lower id. The till
+     that held the lower id kept it -- and, the sender having *a* row for that
+     bill, never sent it back, so the other till kept its own for good: two
+     tills that never agreed on what the advance had paid. */
+  it('18c one advance spent on the same bill on both counters', async () => {
+    const paid = await as(MAIN, () => recordPayment(main.db, {
+      customerId: customer, amount: rupees(2000), method: 'cash', registerId: fx.seed.registerId, actorId: fx.adminId,
+    }))
+    if (!paid.ok) throw new Error(paid.code)
+    const bill = await sell(main, 2, { credit: true })
+    await settle()
+    // c1 spends it on the bill, and the main hears.
+    expect(await as(C1, () => applyAdvance(c1.db, { customerId: customer, billId: bill.billId, actorId: fx.adminId })))
+      .toMatchObject({ ok: true })
+    await pull(c1, main)
+    // c2, not having heard, spends it on the same bill and one of its own -- one
+    // allocation the main lacks, so the main files the payment as c2's.
+    await sell(c2, 1, { credit: true })
+    expect(await as(C2, () => applyAdvance(c2.db, { customerId: customer, actorId: fx.adminId })))
+      .toMatchObject({ ok: true })
+    // The main takes c2's in before c2 has heard the main's.
+    await pull(main, c2)
+    await settle()
+    const allocations = (t: Till) =>
+      t.db.query(`SELECT id, bill_id, amount FROM payment_allocations WHERE payment_id = ? ORDER BY id`, [paid.paymentId])
+    const onMain = await allocations(main)
+    expect(await allocations(c1), 'c1 agrees with the main').toEqual(onMain)
+    expect(await allocations(c2), 'c2 agrees with the main').toEqual(onMain)
+    await expectSettled()
+  })
+
   it('19 part of one bill taken back on each counter', async () => {
     // Three sold. One back on each counter is two of three: nothing wrong.
     const sale = await sell(main, 3)

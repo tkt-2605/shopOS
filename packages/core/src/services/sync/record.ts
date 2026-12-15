@@ -426,6 +426,13 @@ async function unionLines(
         await tx.execute(`DELETE FROM "${line.table}" WHERE id = ?`, [held['id'] ?? null])
         await insert(tx, line.table, row)
         changed += 1
+      } else if (String(held['id']) !== id) {
+        /* The same pair under another id, and this till's is the lower, so it
+           stays -- and the sender, holding its own, lacks it. Counted by pair
+           alone above, the sender looked whole and was never sent this one:
+           the 0.9.4 release soak (14 Dec), an advance spent on one bill on two
+           counters, and the counter whose allocation lost kept it for good. */
+        senderLacks = true
       }
     }
   }
