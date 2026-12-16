@@ -17,6 +17,15 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: Record<string, ReleaseNote> = {
+  '0.9.6': {
+    title: 'Scan the next packet straight from a quantity box',
+    points: [
+      'Coming from 0.8.4 or earlier: update every till the same day, the main till first. Until all of them run 0.9, a till that has updated and one that has not do not sync with each other. Each goes on billing, and they catch up once both are updated. Tills on 0.9.0 keep syncing with this version.',
+      'Billing, Stock In, quotations and orders: after typing a quantity, just scan the next packet. It goes on, the quantity you typed stays, and the cursor is back in the scan box. No clicking.',
+      'Enter after typing a quantity takes you back to the scan box.',
+      'F4 jumps to the scan box from anywhere, even from inside a quantity or rate box.',
+    ],
+  },
   '0.9.5': {
     title: 'Packs at two prices are billed and shown at their own price',
     points: [
