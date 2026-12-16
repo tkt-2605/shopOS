@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Quantity, type ProductListItem } from '@shopos/core'
-import { qtyGuard, SCAN_GAP_MS } from '../src/ui/qtyBox'
+import { qtyGuard, SCAN_GAP_MS, SCANNER_KEY_GAP_MS } from '../src/ui/qtyBox'
 import { emptyCart, snapshotOf } from '../src/core/billCarts'
 import { totalsLinesOf, underCostOf } from '../src/pages/billing/cart'
 import type { CartLine } from '../src/core/useBillTabs'
@@ -49,6 +49,64 @@ describe('a quantity box a barcode is scanned into', () => {
     guard.focus('')
     expect(guard.next('12')).toBe('12')
     expect(guard.next('120')).toBe('120')
+  })
+})
+
+/**
+ * And the scan goes on (17 Dec): a scanner's keys, a few ms apart and ending
+ * in Enter, are a code for the scan box; a person's Enter is "done".
+ */
+describe('keys in a quantity box', () => {
+  /** Keys at `gap` ms apart onto a box holding `value`, then Enter. */
+  function keys(value: string, typed: string, gap: number) {
+    let t = 5_000
+    const guard = qtyGuard(() => t)
+    guard.focus(value)
+    for (const k of typed) {
+      t += gap
+      expect(guard.key(k, value)).toBeNull()
+    }
+    t += gap
+    return guard.key('Enter', value)
+  }
+
+  it('a scanner’s keys and Enter are a scan, with the quantity it had before', () => {
+    expect(keys('2', '8901234500028', 6)).toEqual({ kind: 'scan', code: '8901234500028', restore: '2' })
+  })
+
+  it('a person’s quantity and Enter are done, back to the scan box', () => {
+    expect(keys('2', '12', 140)).toEqual({ kind: 'done' })
+    // Even four quick-looking keys are not a scan once a pause has come before Enter.
+    let t = 0
+    const guard = qtyGuard(() => t)
+    guard.focus('1')
+    for (const k of '1234') { t += 5; guard.key(k, '1') }
+    t += SCANNER_KEY_GAP_MS + 200
+    expect(guard.key('Enter', '1234')).toEqual({ kind: 'done' })
+  })
+
+  it('a short burst is not a scan', () => {
+    expect(keys('2', '12', 5)).toEqual({ kind: 'done' })
+  })
+
+  it('Escape is done, and arrows and Backspace are the box’s own', () => {
+    const guard = qtyGuard(() => 0)
+    guard.focus('3')
+    expect(guard.key('ArrowUp', '3')).toBeNull()
+    expect(guard.key('Backspace', '3')).toBeNull()
+    expect(guard.key('Escape', '3')).toEqual({ kind: 'done' })
+  })
+
+  it('the quantity to keep is the one before the scan started, not the one at focus', () => {
+    let t = 0
+    const guard = qtyGuard(() => t)
+    guard.focus('1')
+    t += 1_000
+    guard.key('5', '1') // a person types 5: the box now holds 15
+    t += 1_000
+    for (const k of '8901234500028') { t += 5; guard.key(k, '15') }
+    t += 5
+    expect(guard.key('Enter', '15')).toMatchObject({ kind: 'scan', restore: '15' })
   })
 })
 

@@ -15,6 +15,8 @@ import { Attachments } from '../ui/Attachments'
 import { usePickList } from '../ui/PickList'
 import { useSearch } from '../ui/useSearch'
 import { useScanChoice, codeOnSeveral } from '../ui/ScanChoice'
+import { scanTake } from '../ui/scanTake'
+import { useShortcuts } from '../core/useShortcuts'
 import { costOf, costPair, ownPrice, type Line } from './stockIn/cells'
 import type { Side } from '../ui/gstPair'
 import { useGstMode } from '../ui/GstSwitch'
@@ -331,20 +333,19 @@ function NewEntry({ open, onSaved }: {
   }
 
   const scanChoice = useScanChoice((p) => void add(p))
+  // One code on several items (069): received into the one somebody picks, never the first.
+  const take = scanTake(db, {
+    choice: scanChoice, add, clear: () => setTerm(''), notFound: (typed) => setError(`Nothing in the catalog matches ${typed}.`),
+  })
+  /* Back to the scan box from a quantity: F4 from anywhere, Enter in the box,
+     or a scan made there, which is added as if scanned here (`ui/qtyBox.ts`). */
+  const focusScan = () => document.getElementById('stock-search')?.focus()
+  useShortcuts([{ key: 'F4', whileTyping: true, run: focusScan }])
   const pick = usePickList({
     count: results.length,
     resetKey: term,
     onPick: (i) => { const hit = results[i]; if (hit && !scanChoice.askFamily(hit)) void add(hit) },
-    enter: async () => {
-      const typed = term.trim()
-      const rows = await search.latest()
-      // One code on several items (069): received into the one somebody picks, never the first.
-      if (scanChoice.ask(rows, typed)) return
-      const [hit] = rows
-      if (hit) return scanChoice.askFamily(hit) ? setTerm('') : add(hit)
-      setTerm('')
-      setError(`Nothing in the catalog matches ${typed}.`)
-    },
+    enter: async () => { take.found(await search.latest(), term.trim()) },
   })
 
   return (
@@ -392,7 +393,7 @@ function NewEntry({ open, onSaved }: {
         </div>
       </div>
 
-      <input className="input" placeholder="Scan or search an item to add" value={term}
+      <input className="input" placeholder="Scan or search an item to add  (F4 from anywhere)" value={term}
         onChange={(e) => setTerm(e.target.value)} id="stock-search"
         onKeyDown={pick.searchKeyDown} />
 
@@ -415,7 +416,8 @@ function NewEntry({ open, onSaved }: {
       <LinesTable lines={lines} setLines={setLines} entryType={entryType} batched={batched} incoming={incoming}
         purchase={purchase} showCess={showCess} gstMode={gstMode} setGstMode={setGstMode} costMode={costMode}
         order={order} unpriced={unpriced} taxScheme={taxScheme} outgoing={outgoing} costText={costText}
-        shownCost={shownCost} typeCost={typeCost} taxOf={taxOf} />
+        shownCost={shownCost} typeCost={typeCost} taxOf={taxOf}
+        onScanned={(code) => { focusScan(); void take.scanned(code) }} onQtyDone={focusScan} />
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
         <span style={{ fontSize: 12.5, color: 'var(--ink-2)' }}>{purchase ? 'Value excl. GST' : 'Total value'}</span>

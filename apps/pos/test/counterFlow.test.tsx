@@ -197,6 +197,44 @@ describe('a scanner, which presses Enter before the search has run', () => {
     expect(document.querySelector('.cart tbody')?.textContent).not.toContain('A4 Copier Paper')
   })
 
+  /* 17 Dec: change a quantity, then scan the next packet without clicking
+     back into the scan box. */
+  it('scanned while the cursor is in a quantity box, goes on the bill and keeps the quantity', async () => {
+    let t = 50_000
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => t)
+    try {
+      render(<Billing />)
+      await scan('A4')
+      const qty = document.querySelector('input.qty-input') as HTMLInputElement
+      qty.focus()
+      fireEvent.focus(qty)
+      fireEvent.change(qty, { target: { value: '3' } })
+      t += 2_000
+      for (const digit of PEN_BARCODE) {
+        t += 6
+        fireEvent.keyDown(qty, { key: digit })
+        fireEvent.change(qty, { target: { value: qty.value + digit } })
+      }
+      t += 6
+      fireEvent.keyDown(qty, { key: 'Enter' })
+      await waitFor(() => expect(document.querySelector('.cart tbody')?.textContent).toContain('Ball Pen Blue'))
+      const boxes = [...document.querySelectorAll<HTMLInputElement>('input.qty-input[type=number]')].map((i) => i.value)
+      expect(boxes).toEqual(['3', '1'])
+      expect(document.activeElement).toBe(screen.getByPlaceholderText(/Scan a barcode/))
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('F4 goes back to the scan box from a quantity box', async () => {
+    render(<Billing />)
+    await scan('A4')
+    const qty = document.querySelector('input.qty-input') as HTMLInputElement
+    qty.focus()
+    fireEvent.keyDown(qty, { key: 'F4' })
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Scan a barcode/))
+  })
+
   it('puts nothing on the bill for a barcode the shop does not have, and says so', async () => {
     render(<Billing />)
     await scanFast('4001234567891')

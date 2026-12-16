@@ -14,7 +14,7 @@ import { BatchCells, FromPrice, PriceCells, sellsBelowCost, type Line } from './
  */
 export function LinesTable({
   lines, setLines, entryType, batched, incoming, purchase, showCess, gstMode, setGstMode, costMode,
-  order, unpriced, taxScheme, outgoing, costText, shownCost, typeCost, taxOf,
+  order, unpriced, taxScheme, outgoing, costText, shownCost, typeCost, taxOf, onScanned, onQtyDone,
 }: {
   lines: Line[]
   setLines: Dispatch<SetStateAction<Line[]>>
@@ -34,6 +34,10 @@ export function LinesTable({
   shownCost: (l: Line) => string
   typeCost: (l: Line, side: Side, text: string) => void
   taxOf: (l: Line) => number
+  /** A barcode scanned while the cursor was in a quantity box (`ui/qtyBox.ts`). */
+  onScanned?: (code: string) => void
+  /** Enter or Escape in a quantity box: back to the scan box. */
+  onQtyDone?: () => void
 }) {
   const qtyGuard = useQtyGuard()
   return (
@@ -85,6 +89,15 @@ export function LinesTable({
                 <td className="r">
                   <input className="qty-input num" value={l.qty}
                     onFocus={(e) => qtyGuard.focus(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      const did = qtyGuard.key(e.key, e.currentTarget.value)
+                      if (did === null) return
+                      e.preventDefault()
+                      if (did.kind === 'scan') {
+                        setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, qty: did.restore } : x))
+                        onScanned?.(did.code)
+                      } else onQtyDone?.()
+                    }}
                     onChange={(e) => {
                       // A barcode scanned into this box leaves the quantity as it was. See `ui/qtyBox.ts`.
                       const typed = qtyGuard.next(e.target.value)

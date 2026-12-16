@@ -30,6 +30,7 @@ import { DoneDialog, type CompletedBill } from './billing/DoneDialog'
 import { CorrectionBar } from './billing/CorrectionBar'
 import { OpenPriceDialog } from './billing/OpenPriceDialog'
 import { useScanChoice, codeOnSeveral } from '../ui/ScanChoice'
+import { scanTake } from '../ui/scanTake'
 import { usePriceChoice } from '../ui/PriceChoice'
 import { useDrawer } from './billing/useDrawer'
 import { useQuote } from './billing/QuoteDialog'
@@ -206,6 +207,11 @@ export default function Billing() {
   }, [db, active.customer, tabs, focusScan])
   const scanChoice = useScanChoice(async (p, n) => { for (let i = 0; i < n; i += 1) await addProduct(p) }, { quantities: true })
   const priceChoice = usePriceChoice(db, (p, choice) => void addProduct(p, undefined, choice), focusScan)
+  // One code on several items (069): the cashier picks, by the price on the pack.
+  const take = scanTake(db, {
+    choice: scanChoice, add: addProduct, clear: () => setTerm(''),
+    notFound: (typed) => tabs.patch((cart) => ({ ...cart, error: `Nothing in the catalog matches ${typed}.` })),
+  })
 
   // A barcode scanner types fast and finishes with Enter. An exact match on the
   // typed value goes straight into the cart without a selection step.
@@ -220,15 +226,8 @@ export default function Billing() {
     }
     if (e.key !== 'Enter') return
     e.preventDefault()
-    const typed = term.trim()
     // `latest`, not `results`: a scanner beats the search, and `results` would be the empty box's.
-    const rows = await search.latest()
-    // One code on several items (069): the cashier picks, by the price on the pack.
-    if (scanChoice.ask(rows, typed)) return
-    const [pick] = rows
-    if (pick) return scanChoice.askFamily(pick) ? setTerm('') : addProduct(pick)
-    if (typed) tabs.patch((cart) => ({ ...cart, error: `Nothing in the catalog matches ${typed}.` }))
-    setTerm('')
+    take.found(await search.latest(), term.trim())
   }
 
   /* The two lists a cashier chooses from. Enter on the scan box is deliberately
@@ -378,7 +377,7 @@ export default function Billing() {
           <div className="scan-bar" ref={scanBox}>
             <input
               ref={scanRef}
-              placeholder="Scan a barcode or type to search…"
+              placeholder="Scan a barcode or type to search…  (F4 from anywhere)"
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               onKeyDown={(e) => void onScanKey(e)}
@@ -418,6 +417,8 @@ export default function Billing() {
           onEdit={editLine}
           onSplit={splitLine}
           onRate={setRate}
+          onScanned={(code) => { focusScan(); void take.scanned(code) }}
+          onQtyDone={focusScan}
           onRemove={(key) => tabs.patch((cart) => ({
             ...cart, lines: cart.lines.filter((l) => l.key !== key),
           }))}

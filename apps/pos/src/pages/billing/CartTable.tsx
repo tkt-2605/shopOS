@@ -10,7 +10,7 @@ import { useQtyGuard } from '../../ui/qtyBox'
  * The lines of the bill on screen: unit, quantity and rate editable in place,
  * and a line the shelf cannot cover said on the line itself.
  */
-export function CartTable({ lines, totals, short, splits, canOverridePrice, onEdit, onSplit, onRate, onRemove }: {
+export function CartTable({ lines, totals, short, splits, canOverridePrice, onEdit, onSplit, onRate, onRemove, onScanned, onQtyDone }: {
   lines: CartLine[]
   totals: Totals.ComputedTotals
   short: Map<string, ShortLine>
@@ -21,6 +21,10 @@ export function CartTable({ lines, totals, short, splits, canOverridePrice, onEd
   onSplit?: (key: string) => void
   onRate: (key: string, value: string) => void
   onRemove: (key: string) => void
+  /** A barcode scanned while the cursor was in a quantity box (`ui/qtyBox.ts`). */
+  onScanned?: (code: string) => void
+  /** Enter or Escape in a quantity box: back to the scan box. */
+  onQtyDone?: () => void
 }) {
   const { stockPolicy, features } = useCore()
   const qtyGuard = useQtyGuard()
@@ -74,6 +78,15 @@ export function CartTable({ lines, totals, short, splits, canOverridePrice, onEd
                     type="number" min="0" step="any"
                     value={line.qty}
                     onFocus={(e) => qtyGuard.focus(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      const did = qtyGuard.key(e.key, e.currentTarget.value)
+                      if (did === null) return
+                      e.preventDefault()
+                      if (did.kind === 'scan') {
+                        onEdit(line.key, (l) => ({ ...l, qty: Math.max(0, Number(did.restore) || 0) }))
+                        onScanned?.(did.code)
+                      } else onQtyDone?.()
+                    }}
                     onChange={(e) => {
                       // A barcode scanned into this box leaves the quantity as it was. See `ui/qtyBox.ts`.
                       const typed = qtyGuard.next(e.target.value)

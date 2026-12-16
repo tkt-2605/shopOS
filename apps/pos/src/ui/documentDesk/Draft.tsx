@@ -9,6 +9,7 @@ import { Field, Modal, Empty, Rupees } from '../components'
 import { usePickList } from '../PickList'
 import { useSearch } from '../useSearch'
 import { useScanChoice, codeOnSeveral } from '../ScanChoice'
+import { scanTake } from '../scanTake'
 import type { DeskConfig, Line } from './types'
 import { costNote } from '../costNote'
 import { pairOf, type Side } from '../gstPair'
@@ -100,19 +101,17 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
     x.key === l.key ? { ...x, rate: text, rateSide: side, rateFilled: false } : x))
 
   const scanChoice = useScanChoice(add)
+  const take = scanTake(db, {
+    choice: scanChoice, add, clear: () => setTerm(''), notFound: (typed) => onError(`Nothing in the catalog matches ${typed}.`),
+  })
+  /* Back to the item box from a quantity: F4, Enter in the box, or a scan made
+     there, which is added as if scanned in the item box (`ui/qtyBox.ts`). */
+  const focusScan = () => document.getElementById('doc-item-search')?.focus()
   const pick = usePickList({
     count: results.length,
     resetKey: term,
     onPick: (i) => { const hit = results[i]; if (hit && !scanChoice.askFamily(hit)) void add(hit) },
-    enter: async () => {
-      const typed = term.trim()
-      const rows = await search.latest()
-      if (scanChoice.ask(rows, typed)) return
-      const [hit] = rows
-      if (hit) return scanChoice.askFamily(hit) ? setTerm('') : add(hit)
-      setTerm('')
-      onError(`Nothing in the catalog matches ${typed}.`)
-    },
+    enter: async () => { take.found(await search.latest(), term.trim()) },
   })
 
   /** What a blank rate box will be filled with on save, for a customer's document. */
@@ -222,6 +221,7 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
         : editing ? `Edit draft ${label.name.toLowerCase()} ${editing.docNo}` : `New ${label.name.toLowerCase()}`}
       wide
       onClose={onClose}
+      keys={[{ key: 'F4', run: focusScan }]}
       footer={<>
         <button className="btn" onClick={onClose}>Cancel</button>
         {!amending && (
@@ -262,7 +262,7 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
 
       <input
         className="input" style={{ marginTop: 12 }} id="doc-item-search"
-        placeholder="Scan or search an item to add" value={term}
+        placeholder="Scan or search an item to add  (F4 from anywhere)" value={term}
         onChange={(e) => setTerm(e.target.value)} onKeyDown={pick.searchKeyDown}
       />
 
@@ -301,6 +301,16 @@ export function Draft({ config, kind, editing, onClose, onDone, onError, registe
                 <td className="r">
                   <input className="qty-input num" value={l.qty}
                     onFocus={(e) => qtyGuard.focus(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      const did = qtyGuard.key(e.key, e.currentTarget.value)
+                      if (did === null) return
+                      e.preventDefault()
+                      if (did.kind === 'scan') {
+                        setLines((prev) => prev.map((x) => x.key === l.key ? { ...x, qty: did.restore } : x))
+                        focusScan()
+                        void take.scanned(did.code)
+                      } else focusScan()
+                    }}
                     onChange={(e) => {
                       // A barcode scanned into this box leaves the quantity as it was. See `ui/qtyBox.ts`.
                       const typed = qtyGuard.next(e.target.value)
